@@ -1044,6 +1044,348 @@
       ]
     },
     {
+      "id": "dashboard.v1",
+      "title": "Dashboard",
+      "description": "A live, app-backed dashboard of visual components: a geographic heatmap, time series and comparison bars. The source returns datasets; the dashboard only configures their presentation.",
+      "params_schema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "the id of the artifact's source; it returns the datasets"
+          },
+          "title": {
+            "type": "string",
+            "description": "optional dashboard title, up to 90 characters"
+          },
+          "subline": {
+            "type": "string",
+            "description": "optional supporting line, up to 140 characters"
+          },
+          "components": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "stable lowercase identifier, unique within the dashboard"
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "heatmap, series or bars"
+                },
+                "dataset": {
+                  "type": "string",
+                  "description": "the id of a dataset returned by the source"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "optional heading, up to 60 characters"
+                },
+                "unit": {
+                  "type": "string",
+                  "description": "optional unit shown with values, up to 24 characters"
+                },
+                "style": {
+                  "type": "string",
+                  "description": "series only: line or column"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "dataset"
+              ],
+              "additionalProperties": false
+            },
+            "description": "1-8 visual components in display order"
+          }
+        },
+        "required": [
+          "source",
+          "components"
+        ],
+        "additionalProperties": false
+      },
+      "data_contract": {
+        "type": "object",
+        "properties": {
+          "datasets": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "heatmap"
+                      ]
+                    },
+                    "points": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "lat": {
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
+                          },
+                          "lng": {
+                            "type": "number",
+                            "minimum": -180,
+                            "maximum": 180
+                          },
+                          "weight": {
+                            "type": "number",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "lat",
+                          "lng",
+                          "weight"
+                        ]
+                      },
+                      "minItems": 1,
+                      "maxItems": 5000
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "points"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "series"
+                      ]
+                    },
+                    "points": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "minLength": 8
+                          },
+                          "value": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "value"
+                        ]
+                      },
+                      "minItems": 2,
+                      "maxItems": 2000
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "points"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "display": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "value": {
+                            "type": "number",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "value"
+                        ]
+                      },
+                      "minItems": 2,
+                      "maxItems": 24
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "bars"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "items"
+                  ]
+                }
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 8
+          }
+        },
+        "required": [
+          "datasets"
+        ]
+      },
+      "example": {
+        "source": "garage",
+        "title": "Driving patterns",
+        "subline": "Recent movement and energy signals.",
+        "components": [
+          {
+            "id": "driving_heatmap",
+            "kind": "heatmap",
+            "dataset": "driving_heatmap",
+            "title": "Where movement clusters"
+          },
+          {
+            "id": "miles",
+            "kind": "series",
+            "dataset": "miles",
+            "title": "Distance over time",
+            "unit": "mi",
+            "style": "line"
+          },
+          {
+            "id": "improvement",
+            "kind": "bars",
+            "dataset": "improvement",
+            "title": "Patterns to inspect",
+            "unit": "%"
+          },
+          {
+            "id": "charging",
+            "kind": "series",
+            "dataset": "charging",
+            "title": "Charging over time",
+            "unit": "kWh",
+            "style": "column"
+          }
+        ]
+      },
+      "example_sources": [
+        {
+          "id": "garage",
+          "url": "life-app://garage/dashboard"
+        }
+      ],
+      "data_example": {
+        "datasets": [
+          {
+            "id": "driving_heatmap",
+            "kind": "heatmap",
+            "points": [
+              {
+                "lat": 51.5074,
+                "lng": -0.1278,
+                "weight": 4
+              },
+              {
+                "lat": 51.515,
+                "lng": -0.09,
+                "weight": 2
+              }
+            ]
+          },
+          {
+            "id": "miles",
+            "kind": "series",
+            "points": [
+              {
+                "at": "2026-11-01",
+                "value": 182
+              },
+              {
+                "at": "2026-11-08",
+                "value": 241
+              },
+              {
+                "at": "2026-11-15",
+                "value": 199
+              }
+            ]
+          },
+          {
+            "id": "improvement",
+            "kind": "bars",
+            "items": [
+              {
+                "label": "Short trips",
+                "value": 42,
+                "display": "42%"
+              },
+              {
+                "label": "Idle time",
+                "value": 18,
+                "display": "18%"
+              }
+            ]
+          },
+          {
+            "id": "charging",
+            "kind": "series",
+            "points": [
+              {
+                "at": "2026-11-01",
+                "value": 34
+              },
+              {
+                "at": "2026-11-08",
+                "value": 51
+              },
+              {
+                "at": "2026-11-15",
+                "value": 39
+              }
+            ]
+          }
+        ]
+      },
+      "clients": [
+        "web",
+        "ios"
+      ]
+    },
+    {
       "id": "collection.v1",
       "title": "Collection",
       "description": "A list or table of records the person can act on: chores, a shopping list, bookings, open items. The source returns the records; each action calls the same app (for example marking one done).",

@@ -199,6 +199,7 @@ func buildTemplates() ([]*Template, map[string]*Template) {
 		},
 	}
 	list = append(list, boardTemplate())
+	list = append(list, dashboardTemplate())
 	list = append(list, dataTemplates()...)
 	index := make(map[string]*Template, len(list))
 	for _, t := range list {
