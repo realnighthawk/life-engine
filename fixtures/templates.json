@@ -1044,9 +1044,9 @@
       ]
     },
     {
-      "id": "dashboard.v1",
-      "title": "Dashboard",
-      "description": "A live, app-backed dashboard of visual components: a geographic heatmap, time series and comparison bars. The source returns datasets; the dashboard only configures their presentation.",
+      "id": "app.v1",
+      "title": "App",
+      "description": "A live, app-backed screen of visual components: a geographic heatmap, time series and comparison bars. The source returns datasets; the artifact only configures their presentation.",
       "params_schema": {
         "type": "object",
         "properties": {
@@ -1056,7 +1056,7 @@
           },
           "title": {
             "type": "string",
-            "description": "optional dashboard title, up to 90 characters"
+            "description": "optional app title, up to 90 characters"
           },
           "subline": {
             "type": "string",
@@ -1072,7 +1072,7 @@
               "properties": {
                 "id": {
                   "type": "string",
-                  "description": "stable lowercase identifier, unique within the dashboard"
+                  "description": "stable lowercase identifier, unique within the app"
                 },
                 "kind": {
                   "type": "string",
