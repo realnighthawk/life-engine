@@ -34,4 +34,6 @@ func TestAppValidationRejectsInvalidParams(t *testing.T) {
 	invalidApp(t, `{"source":"app","components":[]}`, "1-8 visual components")
 	invalidApp(t, `{"source":"app","components":[{"id":"x","kind":"pie","dataset":"x"}]}`, "heatmap, series or bars")
 	invalidApp(t, `{"source":"app","components":[{"id":"map","kind":"heatmap","dataset":"map","style":"line"}]}`, "Only a series component")
+	invalidApp(t, `{"source":"app","timeWindows":[{"id":"short","label":"Short","days":0}],"components":[{"id":"map","kind":"heatmap","dataset":"map"}]}`, "1-365 days")
+	invalidApp(t, `{"source":"app","defaultTimeWindow":"missing","timeWindows":[{"id":"short","label":"Short","days":7}],"components":[{"id":"map","kind":"heatmap","dataset":"map"}]}`, "match a time window id")
 }

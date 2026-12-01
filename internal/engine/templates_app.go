@@ -15,11 +15,19 @@ type AppComponent struct {
 	Style   string `json:"style,omitempty" jsonschema:"series only: line or column"`
 }
 
+type DashboardTimeWindow struct {
+	ID    string `json:"id" jsonschema:"stable lowercase identifier"`
+	Label string `json:"label" jsonschema:"label shown in the time-window control, up to 24 characters"`
+	Days  int    `json:"days" jsonschema:"number of calendar days, 1-365"`
+}
+
 type AppParams struct {
-	Source     string         `json:"source" jsonschema:"the id of the artifact's source; it returns the datasets"`
-	Title      string         `json:"title,omitempty" jsonschema:"optional app title, up to 90 characters"`
-	Subline    string         `json:"subline,omitempty" jsonschema:"optional supporting line, up to 140 characters"`
-	Components []AppComponent `json:"components" jsonschema:"1-8 visual components in display order"`
+	Source            string                `json:"source" jsonschema:"the id of the artifact's source; it returns the datasets"`
+	Title             string                `json:"title,omitempty" jsonschema:"optional app title, up to 90 characters"`
+	Subline           string                `json:"subline,omitempty" jsonschema:"optional supporting line, up to 140 characters"`
+	TimeWindows       []DashboardTimeWindow `json:"timeWindows,omitempty" jsonschema:"optional 1-6 selectable time windows"`
+	DefaultTimeWindow string                `json:"defaultTimeWindow,omitempty" jsonschema:"optional id of the initially selected time window"`
+	Components        []AppComponent        `json:"components" jsonschema:"1-8 visual components in display order"`
 }
 
 var appKinds = map[string]bool{"heatmap": true, "series": true, "bars": true}
@@ -34,6 +42,19 @@ func checkApp(raw json.RawMessage, sources []ArtifactSource) error {
 	}
 	if len(p.Title) > 90 || len(p.Subline) > 140 {
 		return invalid("An app title is up to 90 characters and its subline up to 140")
+	}
+	if len(p.TimeWindows) > 6 {
+		return invalid("A dashboard has at most 6 selectable time windows")
+	}
+	windowIDs := map[string]bool{}
+	for _, w := range p.TimeWindows {
+		if !artifactIdentifier.MatchString(w.ID) || windowIDs[w.ID] || len(w.Label) < 1 || len(w.Label) > 24 || w.Days < 1 || w.Days > 365 {
+			return invalid("A dashboard time window has a unique identifier, a label up to 24 characters and 1-365 days")
+		}
+		windowIDs[w.ID] = true
+	}
+	if p.DefaultTimeWindow != "" && !windowIDs[p.DefaultTimeWindow] {
+		return invalid("params.defaultTimeWindow must match a time window id")
 	}
 	if len(p.Components) < 1 || len(p.Components) > 8 {
 		return invalid("An app has 1-8 visual components")
@@ -64,7 +85,8 @@ const appContract = `{"type":"object","required":["datasets"],"properties":{"dat
 {"type":"object","required":["id","kind","items"],"properties":{"id":{"type":"string","minLength":1},"kind":{"type":"string","enum":["bars"]},"items":{"type":"array","minItems":2,"maxItems":24,"items":{"type":"object","required":["label","value"],"properties":{"label":{"type":"string","minLength":1},"value":{"type":"number","minimum":0},"display":{"type":"string"}}}}}}
 ]}}}}`
 
-const appExample = `{"source":"garage","title":"Driving patterns","subline":"Recent movement and energy signals.","components":[
+const appExample = `{"source":"garage","title":"Driving patterns","subline":"Recent movement and energy signals.","timeWindows":[
+{"id":"week","label":"7 days","days":7},{"id":"month","label":"30 days","days":30},{"id":"quarter","label":"90 days","days":90}],"defaultTimeWindow":"month","components":[
 {"id":"driving_heatmap","kind":"heatmap","dataset":"driving_heatmap","title":"Where movement clusters"},
 {"id":"miles","kind":"series","dataset":"miles","title":"Distance over time","unit":"mi","style":"line"},
 {"id":"improvement","kind":"bars","dataset":"improvement","title":"Patterns to inspect","unit":"%"},
