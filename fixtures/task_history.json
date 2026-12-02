@@ -1,12 +1,9 @@
 {
   "task": {
-    "id": "effc4049-afc3-4912-83de-8992724021c0",
-    "kind": "task",
-    "subject": "person",
+    "id": "be007315-77a9-4570-afa5-89e61528f7eb",
     "title": "Drink water",
     "notes": "",
-    "goal_id": null,
-    "at": "2026-10-22T08:00:00Z",
+    "at": "2026-12-02T08:00:00Z",
     "minutes": null,
     "time_zone": "Europe/London",
     "recurrence": {
@@ -17,105 +14,106 @@
     "is_priority": false,
     "snoozed_until": null,
     "done_at": null,
+    "origin": "person",
     "version": 1,
     "deleted_at": null,
-    "created_at": "2026-10-22T05:46:17.569607Z",
-    "updated_at": "2026-10-22T05:46:17.569607Z"
+    "created_at": "2026-12-02T04:42:30.822648Z",
+    "updated_at": "2026-12-02T04:42:30.822648Z"
   },
   "days": [
     {
-      "day": "2026-10-09",
+      "day": "2026-11-19",
       "scheduled": false,
       "count": 0,
       "target": 0,
       "done": false
     },
     {
-      "day": "2026-10-10",
+      "day": "2026-11-20",
       "scheduled": false,
       "count": 0,
       "target": 0,
       "done": false
     },
     {
-      "day": "2026-10-11",
+      "day": "2026-11-21",
       "scheduled": false,
       "count": 0,
       "target": 0,
       "done": false
     },
     {
-      "day": "2026-10-12",
+      "day": "2026-11-22",
       "scheduled": false,
       "count": 0,
       "target": 0,
       "done": false
     },
     {
-      "day": "2026-10-13",
+      "day": "2026-11-23",
       "scheduled": false,
       "count": 0,
       "target": 0,
       "done": false
     },
     {
-      "day": "2026-10-14",
+      "day": "2026-11-24",
       "scheduled": false,
       "count": 0,
       "target": 0,
       "done": false
     },
     {
-      "day": "2026-10-15",
+      "day": "2026-11-25",
       "scheduled": false,
       "count": 0,
       "target": 0,
       "done": false
     },
     {
-      "day": "2026-10-16",
+      "day": "2026-11-26",
       "scheduled": false,
       "count": 0,
       "target": 0,
       "done": false
     },
     {
-      "day": "2026-10-17",
+      "day": "2026-11-27",
       "scheduled": false,
       "count": 0,
       "target": 0,
       "done": false
     },
     {
-      "day": "2026-10-18",
+      "day": "2026-11-28",
       "scheduled": false,
       "count": 0,
       "target": 0,
       "done": false
     },
     {
-      "day": "2026-10-19",
+      "day": "2026-11-29",
       "scheduled": false,
       "count": 0,
       "target": 0,
       "done": false
     },
     {
-      "day": "2026-10-20",
+      "day": "2026-11-30",
       "scheduled": false,
       "count": 0,
       "target": 0,
       "done": false
     },
     {
-      "day": "2026-10-21",
+      "day": "2026-12-01",
       "scheduled": false,
       "count": 0,
       "target": 0,
       "done": false
     },
     {
-      "day": "2026-10-22",
+      "day": "2026-12-02",
       "scheduled": true,
       "count": 0,
       "target": 1,

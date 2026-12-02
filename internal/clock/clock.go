@@ -25,12 +25,10 @@ var (
 type Config struct {
 	Address, Namespace string
 	// TaskQueue is the engine's own: the worker here polls it, and a Schedule's firing is started on it.
-	TaskQueue string
-	// CoordinatorTaskQueue is where the harness's session coordinators run; an agent's alert signals one there.
-	CoordinatorTaskQueue string
-	TenantSlug           string
+	TaskQueue  string
+	TenantSlug string
 	// GatewayEventsURL and GatewayEventsToken are where a person's alert is posted when it fires (the gateway's events
-	// intake). Without a URL a person's alert fails loudly when it fires; an agent's still wakes its conversation.
+	// intake). Without a URL a person's alert fails loudly when it fires.
 	GatewayEventsURL, GatewayEventsToken string
 }
 
@@ -146,17 +144,4 @@ func (k *Clock) Exists(ctx context.Context, itemID, name string) (bool, error) {
 		return false, nil
 	}
 	return err == nil, err
-}
-
-// Wake starts the workflow that delivers one watch firing's wake. A workflow that already ran to completion under this id is
-// the same wake done, not an error.
-func (k *Clock) Wake(ctx context.Context, workflowID string, w engine.FireWake) error {
-	_, err := k.c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: workflowID, TaskQueue: k.cfg.TaskQueue,
-		WorkflowIDReusePolicy:    enumspb.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE_FAILED_ONLY,
-		WorkflowExecutionTimeout: 10 * time.Minute}, "WatchWakeWorkflow", w)
-	var started *serviceerror.WorkflowExecutionAlreadyStarted
-	if errors.As(err, &started) {
-		return nil
-	}
-	return err
 }

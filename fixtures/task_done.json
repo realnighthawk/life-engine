@@ -1,20 +1,18 @@
 {
-  "id": "c2efc8ef-7ec1-4fdf-a14e-11295674b25b",
-  "kind": "task",
-  "subject": "person",
+  "id": "5858eae1-3d2c-40eb-85e3-e34f2706bef9",
   "title": "Book flights",
   "notes": "",
-  "goal_id": "6e2f1d20-fe03-4d6e-b40a-c58e6c62043b",
-  "at": "2026-10-22T23:00:00Z",
+  "at": "2026-12-02T23:00:00Z",
   "minutes": 30,
   "time_zone": "UTC",
   "recurrence": null,
   "alert_before_minutes": 15,
   "is_priority": true,
   "snoozed_until": null,
-  "done_at": "2026-10-22T05:46:17.589901Z",
+  "done_at": "2026-12-02T04:42:30.846414Z",
+  "origin": "person",
   "version": 3,
   "deleted_at": null,
-  "created_at": "2026-10-22T05:46:17.565457Z",
-  "updated_at": "2026-10-22T05:46:17.589901Z"
+  "created_at": "2026-12-02T04:42:30.814848Z",
+  "updated_at": "2026-12-02T04:42:30.846414Z"
 }

@@ -13,7 +13,6 @@ import (
 // occurrence at a time, and each completion is an activity linked to the task.
 type Task struct {
 	ID                 string          `json:"id"`
-	Subject            string          `json:"subject" jsonschema:"person (the default) or agent"`
 	Title              string          `json:"title"`
 	Notes              string          `json:"notes"`
 	At                 *time.Time      `json:"at" jsonschema:"a deadline or cue, or null for a task with no time"`
@@ -22,7 +21,6 @@ type Task struct {
 	Recurrence         *Recurrence     `json:"recurrence" jsonschema:"how it repeats, or null for a one-off"`
 	AlertBeforeMinutes *int            `json:"alert_before_minutes" jsonschema:"tell the owner this many minutes before at, or null"`
 	IsPriority         bool            `json:"is_priority"`
-	SessionKey         string          `json:"session_key,omitempty" jsonschema:"for an agent's task, the conversation its alert wakes"`
 	SnoozedUntil       *time.Time      `json:"snoozed_until"`
 	DoneAt             *time.Time      `json:"done_at" jsonschema:"when a one-off task was done; a repeating task is done one occurrence at a time"`
 	Result             string          `json:"result,omitempty" jsonschema:"for a done one-off task: the line its owner gave when completing it"`
@@ -62,19 +60,18 @@ type SnoozeTaskInput struct {
 }
 type ListTasksInput struct {
 	ListInput
-	Subject string `json:"subject,omitempty" jsonschema:"person (default) or agent"`
-	Status  string `json:"status,omitempty" jsonschema:"open (default), done or all"`
-	After   string `json:"after,omitempty" jsonschema:"RFC 3339; only tasks at or after this time"`
-	Before  string `json:"before,omitempty" jsonschema:"RFC 3339; only tasks before this time"`
+	Status string `json:"status,omitempty" jsonschema:"open (default), done or all"`
+	After  string `json:"after,omitempty" jsonschema:"RFC 3339; only tasks at or after this time"`
+	Before string `json:"before,omitempty" jsonschema:"RFC 3339; only tasks before this time"`
 }
 
-const taskCols = `id::text,subject,title,notes,at,minutes,time_zone,recurrence,alert_before_minutes,is_priority,coalesce(session_key,''),snoozed_until,done_at,result,origin,derived_from,version,deleted_at,created_at,updated_at`
+const taskCols = `id::text,title,notes,at,minutes,time_zone,recurrence,alert_before_minutes,is_priority,snoozed_until,done_at,result,origin,derived_from,version,deleted_at,created_at,updated_at`
 
 func scanTask(row scanner) (Task, error) {
 	var t Task
 	var rec, derived []byte
-	err := row.Scan(&t.ID, &t.Subject, &t.Title, &t.Notes, &t.At, &t.Minutes, &t.TimeZone, &rec, &t.AlertBeforeMinutes,
-		&t.IsPriority, &t.SessionKey, &t.SnoozedUntil, &t.DoneAt, &t.Result, &t.Origin, &derived, &t.Version, &t.DeletedAt, &t.CreatedAt, &t.UpdatedAt)
+	err := row.Scan(&t.ID, &t.Title, &t.Notes, &t.At, &t.Minutes, &t.TimeZone, &rec, &t.AlertBeforeMinutes,
+		&t.IsPriority, &t.SnoozedUntil, &t.DoneAt, &t.Result, &t.Origin, &derived, &t.Version, &t.DeletedAt, &t.CreatedAt, &t.UpdatedAt)
 	if err != nil {
 		return t, err
 	}
@@ -123,14 +120,10 @@ func createTask(ctx context.Context, u *unit, in CreateTaskInput) (Task, error) 
 	if e != nil {
 		return Task{}, e
 	}
-	session, e := u.sessionFor(v)
-	if e != nil {
-		return Task{}, e
-	}
-	if _, e = u.tx.Exec(ctx, `INSERT INTO life.tasks(id,subject,title,notes,at,minutes,time_zone,recurrence,alert_before_minutes,
-		is_priority,session_key,origin,derived_from)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NULLIF($11,''),$12,$13)`,
-		key, v.subject, title, notes, v.at, v.minutes, v.tz, jsonOrNil(v.rec), v.alert, in.IsPriority, session, v.origin, v.derived); e != nil {
+	if _, e = u.tx.Exec(ctx, `INSERT INTO life.tasks(id,title,notes,at,minutes,time_zone,recurrence,alert_before_minutes,
+		is_priority,origin,derived_from)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+		key, title, notes, v.at, v.minutes, v.tz, jsonOrNil(v.rec), v.alert, in.IsPriority, v.origin, v.derived); e != nil {
 		return Task{}, e
 	}
 	t, e := u.getTask(ctx, key, false)
@@ -159,18 +152,11 @@ func updateTask(ctx context.Context, u *unit, in UpdateTaskInput) (Task, error) 
 	if e != nil {
 		return old, e
 	}
-	session, e := u.sessionFor(v)
-	if e != nil {
-		return old, e
-	}
-	if session == "" {
-		session = old.SessionKey
-	}
 	// Editing the time starts a fresh occurrence, so a snooze no longer applies.
-	if _, e = u.tx.Exec(ctx, `UPDATE life.tasks SET subject=$2,title=$3,notes=$4,at=$5,minutes=$6,time_zone=$7,recurrence=$8,
-		alert_before_minutes=$9,is_priority=$10,session_key=NULLIF($11,''),origin=$12,derived_from=$13,snoozed_until=NULL,
+	if _, e = u.tx.Exec(ctx, `UPDATE life.tasks SET title=$2,notes=$3,at=$4,minutes=$5,time_zone=$6,recurrence=$7,
+		alert_before_minutes=$8,is_priority=$9,origin=$10,derived_from=$11,snoozed_until=NULL,
 		version=version+1,updated_at=now() WHERE id=$1`,
-		old.ID, v.subject, title, notes, v.at, v.minutes, v.tz, jsonOrNil(v.rec), v.alert, in.IsPriority, session, v.origin, v.derived); e != nil {
+		old.ID, title, notes, v.at, v.minutes, v.tz, jsonOrNil(v.rec), v.alert, in.IsPriority, v.origin, v.derived); e != nil {
 		return old, e
 	}
 	return u.taskChanged(ctx, old)
@@ -228,11 +214,7 @@ func completeTask(ctx context.Context, u *unit, in CompleteTaskInput) (Task, err
 		if e = u.recordOccurrence(ctx, old, occurrence, in.Result, actor); e != nil {
 			return old, e
 		}
-		done, e := u.taskChanged(ctx, old)
-		if e != nil {
-			return done, e
-		}
-		return done, u.taskDone(ctx, done)
+		return u.taskChanged(ctx, old)
 	}
 	var at time.Time
 	if in.At != nil {
@@ -263,7 +245,7 @@ func (u *unit) recordOccurrence(ctx context.Context, t Task, at time.Time, resul
 	if text == "" {
 		text = "Done: " + t.Title
 	}
-	a, e := u.insertActivity(ctx, "", t.Subject, actor, "occurrence", text, at, actor, t.Origin, t.DerivedFrom)
+	a, e := u.insertActivity(ctx, "", actor, "occurrence", text, at, actor, t.Origin, t.DerivedFrom)
 	if e != nil {
 		return e
 	}
@@ -409,13 +391,6 @@ func listTasks(ctx context.Context, u *unit, in ListTasksInput) (Page[Task], err
 	if e != nil {
 		return result, e
 	}
-	subject := in.Subject
-	if subject == "" {
-		subject = "person"
-	}
-	if !oneOf(subject, "person", "agent") {
-		return result, invalid("subject must be person or agent")
-	}
 	status := in.Status
 	if status == "" {
 		status = "open"
@@ -423,7 +398,7 @@ func listTasks(ctx context.Context, u *unit, in ListTasksInput) (Page[Task], err
 	if !oneOf(status, "open", "done", "all") {
 		return result, invalid("status must be open, done or all")
 	}
-	where, args := []string{"subject=$1"}, []any{subject}
+	where, args := []string{"TRUE"}, []any{}
 	arg := func(v any) string { args = append(args, v); return "$" + strconv.Itoa(len(args)) }
 	switch state {
 	case "active":

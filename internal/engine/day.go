@@ -9,8 +9,7 @@ import (
 // The day is a view, not a record (project-hub ADR 0008): the tasks and events that fall on it, one entry per occurrence,
 // and the open tasks from earlier days that are still waiting. Nothing is stored for it, so there is nothing to close.
 type DayInput struct {
-	Day     string `json:"day,omitempty" jsonschema:"local date YYYY-MM-DD in the person's time zone; default today"`
-	Subject string `json:"subject,omitempty" jsonschema:"person (default) or agent"`
+	Day string `json:"day,omitempty" jsonschema:"local date YYYY-MM-DD in the person's time zone; default today"`
 }
 type DayEntry struct {
 	Task  *Task          `json:"task,omitempty" jsonschema:"set for a task entry"`
@@ -36,20 +35,13 @@ func dayView(ctx context.Context, u *unit, in DayInput) (Day, error) {
 			return Day{}, e
 		}
 	}
-	subject := in.Subject
-	if subject == "" {
-		subject = "person"
-	}
-	if !oneOf(subject, "person", "agent") {
-		return Day{}, invalid("subject must be person or agent")
-	}
 	start, _ := time.ParseInLocation("2006-01-02", d, loc)
 	end := start.AddDate(0, 0, 1)
 	out := Day{Day: d, Entries: []DayEntry{}}
 
 	var tasks []Task
-	rows, e := u.tx.Query(ctx, "SELECT "+taskCols+` FROM life.tasks WHERE deleted_at IS NULL AND subject=$1 AND at IS NOT NULL AND
-		(recurrence IS NOT NULL OR (at >= $2 AND at < $3) OR (done_at IS NULL AND at < $2))`, subject, start, end)
+	rows, e := u.tx.Query(ctx, "SELECT "+taskCols+` FROM life.tasks WHERE deleted_at IS NULL AND at IS NOT NULL AND
+		(recurrence IS NOT NULL OR (at >= $1 AND at < $2) OR (done_at IS NULL AND at < $1))`, start, end)
 	if e != nil {
 		return out, e
 	}
@@ -67,8 +59,8 @@ func dayView(ctx context.Context, u *unit, in DayInput) (Day, error) {
 	}
 
 	var events []CalendarEvent
-	rows, e = u.tx.Query(ctx, "SELECT "+eventCols+` FROM life.events WHERE deleted_at IS NULL AND cancelled_at IS NULL AND subject=$1
-		AND at IS NOT NULL AND (recurrence IS NOT NULL OR (at >= $2 AND at < $3))`, subject, start, end)
+	rows, e = u.tx.Query(ctx, "SELECT "+eventCols+` FROM life.events WHERE deleted_at IS NULL AND cancelled_at IS NULL
+		AND at IS NOT NULL AND (recurrence IS NOT NULL OR (at >= $1 AND at < $2))`, start, end)
 	if e != nil {
 		return out, e
 	}
@@ -153,9 +145,8 @@ func dayView(ctx context.Context, u *unit, in DayInput) (Day, error) {
 }
 
 type DaysInput struct {
-	From    string `json:"from" jsonschema:"first local date YYYY-MM-DD"`
-	To      string `json:"to" jsonschema:"last local date YYYY-MM-DD; at most 42 days after from"`
-	Subject string `json:"subject,omitempty" jsonschema:"person (default) or agent"`
+	From string `json:"from" jsonschema:"first local date YYYY-MM-DD"`
+	To   string `json:"to" jsonschema:"last local date YYYY-MM-DD; at most 42 days after from"`
 }
 type Days struct {
 	Days []Day `json:"days" jsonschema:"oldest first"`
@@ -181,7 +172,7 @@ func daysView(ctx context.Context, u *unit, in DaysInput) (Days, error) {
 		return out, invalid("A range is at most 42 days")
 	}
 	for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
-		view, e := dayView(ctx, u, DayInput{Day: d.Format("2006-01-02"), Subject: in.Subject})
+		view, e := dayView(ctx, u, DayInput{Day: d.Format("2006-01-02")})
 		if e != nil {
 			return out, e
 		}

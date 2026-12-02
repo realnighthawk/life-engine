@@ -41,6 +41,7 @@ func TestStandaloneArtifactReplayAndRevision(t *testing.T) {
 		return raw
 	}
 	data := engine.ArtifactData{Title: "Design review", Template: "deck.v1", Params: deck("## Original")}
+	const branch = "agent:main:web:user:u1:session:s9"
 	const reviewer = "agent:reviewer:discord:channel:c1"
 	call := func(sessionKey, operation string, input any) engine.Artifact {
 		t.Helper()

@@ -1,20 +1,17 @@
 {
-  "id": "01ca899a-52f4-4b86-a2ab-7227ec3bbb4c",
-  "kind": "event",
-  "subject": "person",
+  "id": "94bce54c-1aa4-4271-ab44-2d779027ee40",
   "title": "Standup",
   "notes": "",
-  "goal_id": null,
-  "at": "2026-10-22T09:00:00Z",
+  "at": "2026-12-02T09:00:00Z",
   "minutes": 15,
   "time_zone": "UTC",
   "recurrence": null,
   "alert_before_minutes": null,
-  "is_priority": false,
   "snoozed_until": null,
-  "done_at": null,
+  "cancelled_at": null,
+  "origin": "person",
   "version": 1,
   "deleted_at": null,
-  "created_at": "2026-10-22T05:46:17.572368Z",
-  "updated_at": "2026-10-22T05:46:17.572368Z"
+  "created_at": "2026-12-02T04:42:30.826Z",
+  "updated_at": "2026-12-02T04:42:30.826Z"
 }

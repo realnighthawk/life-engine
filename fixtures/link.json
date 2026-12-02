@@ -1,0 +1,8 @@
+{
+  "from_kind": "task",
+  "from_id": "5858eae1-3d2c-40eb-85e3-e34f2706bef9",
+  "relation": "serves",
+  "to_kind": "intention",
+  "to_id": "e06ab2f6-a8b7-4a75-b3fd-834c8723dd21",
+  "created_at": "0001-01-01T00:00:00Z"
+}

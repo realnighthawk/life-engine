@@ -6,7 +6,7 @@ import "context"
 func (s *Service) registerOperations() {
 	register(s, "tasks_create", "Create a task: something that waits for someone to DO it. A time on it is a deadline or a cue (\"call Sam at 5\"), not an appointment. Give it recurrence to make it a routine, and alert_before_minutes to make it a reminder. Link it to an intention with links_set when it serves one. For something that happens at a time whether or not anyone acts, use calendar_events_create.", true, createTask)
 	register(s, "tasks_get", "Read one task.", false, func(c context.Context, u *unit, in GetInput) (Task, error) { return u.getTask(c, in.ID, false) })
-	register(s, "tasks_list", "List tasks: open by default, or done or all; optionally within a time range or matching text. Soonest first, untimed last. Your own tasks are subject agent.", false, listTasks)
+	register(s, "tasks_list", "List tasks: open by default, or done or all; optionally within a time range or matching text. Soonest first, untimed last.", false, listTasks)
 	register(s, "tasks_update", "Replace a task's fields using the version you last read. Changing its time clears any snooze.", true, updateTask)
 	register(s, "tasks_complete", "Mark a task done. A repeating task carries on: only that occurrence is done (name it with at, else the one now due), and the completion is recorded as an activity linked to the task. Pass done false to reopen an occurrence or a one-off task.", true, completeTask)
 	register(s, "tasks_snooze", "Defer a task's alert to a later time without changing the task.", true, snoozeTask)
@@ -32,12 +32,6 @@ func (s *Service) registerOperations() {
 	register(s, "calendar_events_restore", "Restore a deleted event.", true, func(c context.Context, u *unit, in EditInput) (CalendarEvent, error) {
 		return lifecycleEvent(c, u, in, true)
 	})
-
-	register(s, "watches_create", "Arm a watch: be woken, with a fresh turn, when an EVENT happens that an engine notices (a budget crossing its line, an arrival). Give the event_key exactly as the engine that raises it names it, and an objective: what to do when woken, since the event says only what happened. The name is the watch's identity: arming the same name again revises it. To be woken when one of your own tasks is DONE, watch the event_key \"task_done:<the task id>\" (an agent task's id is in tasks_list); you are woken with its result. To be woken at a TIME, create a task of your own with an alert instead.", true, createWatch)
-	register(s, "watches_get", "Read one watch.", false, func(c context.Context, u *unit, in GetInput) (Watch, error) { return u.getWatch(c, in.ID, false) })
-	register(s, "watches_list", "List your watches for this conversation, by name. State deleted means cancelled.", false, listWatches)
-	register(s, "watches_update", "Change what a watch listens for, what it does or when it expires, using the version you last read. A field you leave out stays.", true, updateWatch)
-	register(s, "watches_delete", "Cancel a watch. It stops firing at once.", true, deleteWatch)
 
 	register(s, "tasks_history", "A repeating task's recent days: for each, whether an occurrence fell and how many were done, the last 7 and 30 days, and the current and best run. A missed day lowers the rate; it never resets the history to zero. Use it to see how a habit is going.", false, tasksHistory)
 
@@ -135,9 +129,5 @@ func (s *Service) registerOperations() {
 	registerKeyless(s, "events_ack", "Mark notices delivered so they are not handed over twice. Called by the hub's delivery loop, not by the agent.",
 		func(c context.Context, u *unit, in AckEventsInput) (AckEventsResult, error) {
 			return u.eventsAck(c, in)
-		})
-	registerKeyless(s, "events_deliver", "Hand the engine a notice another engine raised, so the watches armed for its event_key wake their conversations. Called by the hub's delivery loop, not by the agent. Idempotent: the same event_id queues nothing twice.",
-		func(c context.Context, u *unit, in DeliverEventInput) (DeliverEventResult, error) {
-			return u.deliverEvent(c, in)
 		})
 }

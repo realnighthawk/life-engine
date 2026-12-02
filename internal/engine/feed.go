@@ -50,7 +50,7 @@ func feedGet(ctx context.Context, u *unit, _ struct{}) (Feed, error) {
 		out.Items = append(out.Items, it)
 	}
 	for _, d := range att.Decisions {
-		out.Items = append(out.Items, FeedItem{ID: "decision:" + d.ID, Type: "need", Importance: 2, Title: d.Question, Detail: d.Subject, Deadline: d.ExpiresAt, Since: d.CreatedAt,
+		out.Items = append(out.Items, FeedItem{ID: "decision:" + d.ID, Type: "need", Importance: 2, Title: d.Question, Deadline: d.ExpiresAt, Since: d.CreatedAt,
 			Actions: []FeedAction{{ID: "open", Label: "Decide"}}, Link: &FeedLink{Entity: "decision", ID: d.ID}})
 	}
 	overdue := map[string]bool{}
@@ -208,7 +208,7 @@ func beliefsReview(ctx context.Context, u *unit, in BeliefReviewInput) (State, e
 		}
 		value, _ = json.Marshal(text)
 	}
-	data := StateData{Kind: old.Kind, Topic: old.Topic, Predicate: old.Predicate, Value: value, Notes: old.Notes, Source: "person", Status: "confirmed", Subject: old.Subject, Origin: "person"}
+	data := StateData{Kind: old.Kind, Topic: old.Topic, Predicate: old.Predicate, Value: value, Notes: old.Notes, Source: "person", Status: "confirmed", Origin: "person"}
 	if old.ValidFrom != nil {
 		s := old.ValidFrom.Format(time.RFC3339)
 		data.ValidFrom = &s

@@ -49,7 +49,7 @@ func run() error {
 	service := engine.New(pool)
 	if cfg.TemporalAddress != "" {
 		clk, err := clock.New(clock.Config{Address: cfg.TemporalAddress, Namespace: cfg.TemporalNamespace, TaskQueue: cfg.EngineTaskQueue,
-			CoordinatorTaskQueue: cfg.CoordinatorTaskQueue, TenantSlug: cfg.TenantSlug, GatewayEventsURL: cfg.GatewayEventsURL, GatewayEventsToken: cfg.GatewayEventsToken})
+			TenantSlug: cfg.TenantSlug, GatewayEventsURL: cfg.GatewayEventsURL, GatewayEventsToken: cfg.GatewayEventsToken})
 		if err != nil {
 			return err
 		}

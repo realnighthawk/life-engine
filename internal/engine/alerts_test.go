@@ -7,7 +7,7 @@ import (
 
 func item(t *testing.T, at time.Time, before int, rec *Recurrence, zoneName string) scheduledItem {
 	t.Helper()
-	return scheduledItem{ID: "i1", Kind: "task", Subject: "person", At: &at, Alert: &before, Recurrence: rec, TimeZone: zoneName}
+	return scheduledItem{ID: "i1", Kind: "task", At: &at, Alert: &before, Recurrence: rec, TimeZone: zoneName}
 }
 
 func TestAnAlertWithoutATimeOrWithoutAnAlertArmsNothing(t *testing.T) {

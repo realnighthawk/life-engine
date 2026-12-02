@@ -35,7 +35,7 @@ func integrationEnv(t *testing.T) (*engine.Service, *pgxpool.Pool) {
 		t.Fatal(e)
 	}
 	// One person per database, so tests start from an empty one.
-	if _, e = pool.Exec(context.Background(), "TRUNCATE life.watch_firings, life.watches, life.requests, life.changes, life.acked_events, life.links, life.activities, life.states, life.decisions, life.commitments, life.intentions, life.tasks, life.events, life.artifacts"); e != nil {
+	if _, e = pool.Exec(context.Background(), "TRUNCATE life.requests, life.changes, life.acked_events, life.links, life.activities, life.states, life.decisions, life.commitments, life.intentions, life.tasks, life.events, life.artifacts"); e != nil {
 		t.Fatal(e)
 	}
 	if _, e = pool.Exec(context.Background(), "UPDATE life.settings SET time_zone='UTC',work_start='09:00',work_end='17:00',version=1"); e != nil {
@@ -74,7 +74,7 @@ func ts(d time.Duration) string { return time.Now().Add(d).UTC().Format(time.RFC
 func TestIntentionLifecycleAndProgressAreDerived(t *testing.T) {
 	s := integrationService(t)
 	g := execute[engine.Intention](t, s, "intentions_create", map[string]any{"idempotency_key": key(), "title": "  Lisbon trip ", "ends_on": "2026-06-10", "notes": "take the coolers"})
-	if g.Title != "Lisbon trip" || g.Subject != "person" || g.EndsOn == nil || *g.EndsOn != "2026-06-10" || g.Progress.Total != 0 {
+	if g.Title != "Lisbon trip" || g.EndsOn == nil || *g.EndsOn != "2026-06-10" || g.Progress.Total != 0 {
 		t.Fatalf("created: %+v", g)
 	}
 	link := func(kind, recordID string) {
@@ -182,17 +182,15 @@ func TestValidation(t *testing.T) {
 		op   string
 		body map[string]any
 	}{
-		"empty title":                           {"tasks_create", map[string]any{"idempotency_key": key(), "title": "   "}},
-		"bad zone":                              {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "time_zone": "Mars/Base"}},
-		"bad time":                              {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "at": "tomorrow"}},
-		"bad subject":                           {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "subject": "robot"}},
-		"recurrence needs a time":               {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "recurrence": map[string]any{"freq": "daily"}}},
-		"alert needs a time":                    {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "alert_before_minutes": 5}},
-		"an event needs a time":                 {"calendar_events_create", map[string]any{"idempotency_key": key(), "title": "x"}},
-		"unknown property":                      {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "color": "red"}},
-		"alert across midnight":                 {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "at": "2026-10-12T00:10:00Z", "recurrence": map[string]any{"freq": "daily"}, "alert_before_minutes": 30}},
-		"alert on biweekly days":                {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "at": "2026-10-12T09:00:00Z", "recurrence": map[string]any{"freq": "weekly", "interval": 2, "weekdays": []int{1, 3}}, "alert_before_minutes": 0}},
-		"an agent's alert needs a conversation": {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "subject": "agent", "at": ts(time.Hour), "alert_before_minutes": 0}},
+		"empty title":             {"tasks_create", map[string]any{"idempotency_key": key(), "title": "   "}},
+		"bad zone":                {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "time_zone": "Mars/Base"}},
+		"bad time":                {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "at": "tomorrow"}},
+		"recurrence needs a time": {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "recurrence": map[string]any{"freq": "daily"}}},
+		"alert needs a time":      {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "alert_before_minutes": 5}},
+		"an event needs a time":   {"calendar_events_create", map[string]any{"idempotency_key": key(), "title": "x"}},
+		"unknown property":        {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "color": "red"}},
+		"alert across midnight":   {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "at": "2026-10-12T00:10:00Z", "recurrence": map[string]any{"freq": "daily"}, "alert_before_minutes": 30}},
+		"alert on biweekly days":  {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "at": "2026-10-12T09:00:00Z", "recurrence": map[string]any{"freq": "weekly", "interval": 2, "weekdays": []int{1, 3}}, "alert_before_minutes": 0}},
 	} {
 		raw, _ := json.Marshal(c.body)
 		if _, e := s.Execute(context.Background(), c.op, raw); e == nil || engine.PublicError(e).Code != "invalid_input" {
@@ -201,23 +199,6 @@ func TestValidation(t *testing.T) {
 	}
 	errorCode(t, s, "tasks_get", map[string]any{"id": uuid.NewString()}, "not_found")
 	errorCode(t, s, "nope", map[string]any{}, "not_found")
-}
-
-// The agent's own items are not the person's: lists and the day default to the person.
-func TestAgentItemsStayOutOfThePersonsScreens(t *testing.T) {
-	s := integrationService(t)
-	execute[engine.Task](t, s, "tasks_create", map[string]any{"idempotency_key": key(), "title": "Mine", "at": ts(time.Hour)})
-	execute[engine.Task](t, s, "tasks_create", map[string]any{"idempotency_key": key(), "title": "Agent watch", "subject": "agent", "at": ts(time.Hour)})
-	if got := execute[engine.Page[engine.Task]](t, s, "tasks_list", map[string]any{}); got.Total != 1 || got.Items[0].Title != "Mine" {
-		t.Fatalf("person's list: %+v", got.Items)
-	}
-	if got := execute[engine.Page[engine.Task]](t, s, "tasks_list", map[string]any{"subject": "agent"}); got.Total != 1 || got.Items[0].Title != "Agent watch" {
-		t.Fatalf("agent's list: %+v", got.Items)
-	}
-	execute[engine.Intention](t, s, "intentions_create", map[string]any{"idempotency_key": key(), "title": "Keep inbox triaged", "subject": "agent"})
-	if got := execute[engine.Page[engine.Intention]](t, s, "intentions_list", map[string]any{}); got.Total != 0 {
-		t.Fatalf("person's intentions include the agent's: %d", got.Total)
-	}
 }
 
 func mustUnmarshal(t *testing.T, raw []byte, v any) {

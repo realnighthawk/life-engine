@@ -27,34 +27,27 @@ type TimingData struct {
 	TimeZone           string          `json:"time_zone,omitempty" jsonschema:"IANA zone the person lives in; a repeat keeps this zone's wall-clock time. Default UTC"`
 	Recurrence         *Recurrence     `json:"recurrence,omitempty" jsonschema:"optional repeat; requires at"`
 	AlertBeforeMinutes *int            `json:"alert_before_minutes,omitempty" jsonschema:"tell the owner this many minutes before at (0 = at the time), up to 10080; requires at. Omit for no alert"`
-	Subject            string          `json:"subject,omitempty" jsonschema:"person (default), or agent for a record of your own, which the person's screens do not show; an agent's record with an alert wakes the conversation you create it from"`
 	Origin             string          `json:"origin,omitempty" jsonschema:"person (default) or agent: who authored it"`
 	DerivedFrom        json.RawMessage `json:"derived_from,omitempty" jsonschema:"when an agent promoted a memory candidate: {bank_id, record_id, snapshot}"`
 }
 
 type timingValues struct {
-	at              *time.Time
-	minutes, alert  *int
-	tz              string
-	rec             *Recurrence
-	subject, origin string
-	derived         json.RawMessage
+	at             *time.Time
+	minutes, alert *int
+	tz             string
+	rec            *Recurrence
+	origin         string
+	derived        json.RawMessage
 }
 
 func (d TimingData) values(requireAt bool) (timingValues, error) {
-	v := timingValues{tz: d.TimeZone, minutes: d.Minutes, alert: d.AlertBeforeMinutes, subject: d.Subject, origin: d.Origin}
+	v := timingValues{tz: d.TimeZone, minutes: d.Minutes, alert: d.AlertBeforeMinutes, origin: d.Origin}
 	if v.tz == "" {
 		v.tz = "UTC"
 	}
 	loc, e := zone(v.tz)
 	if e != nil {
 		return v, e
-	}
-	if v.subject == "" {
-		v.subject = "person"
-	}
-	if !oneOf(v.subject, "person", "agent") {
-		return v, invalid("subject must be person or agent")
 	}
 	if v.origin == "" {
 		v.origin = "person"
@@ -104,20 +97,6 @@ func (d TimingData) values(requireAt bool) (timingValues, error) {
 	}
 	v.derived = derived
 	return v, nil
-}
-
-// sessionFor is the conversation an agent's record wakes: the one it was created from. A person's record needs none.
-func (u *unit) sessionFor(v timingValues) (string, error) {
-	if v.subject != "agent" {
-		return "", nil
-	}
-	if u.session == "" {
-		if v.alert != nil {
-			return "", invalid("an agent's record with an alert wakes the conversation it was created from; create it from a conversation")
-		}
-		return "", nil
-	}
-	return sessionScope(u.session), nil
 }
 
 func jsonOrNil(v any) any {

@@ -13,7 +13,6 @@ import (
 // survives edits to the commitment itself.
 type Commitment struct {
 	ID                 string          `json:"id"`
-	Subject            string          `json:"subject" jsonschema:"person (the default) or agent"`
 	Title              string          `json:"title"`
 	Notes              string          `json:"notes"`
 	Counterparty       string          `json:"counterparty" jsonschema:"who it is owed to, or an empty string"`
@@ -42,7 +41,6 @@ type CommitmentData struct {
 	Recurrence         *Recurrence     `json:"recurrence,omitempty" jsonschema:"optional repeat; requires due_at"`
 	AlertBeforeMinutes *int            `json:"alert_before_minutes,omitempty" jsonschema:"tell the owner this many minutes before due_at (0 = at the time), up to 10080"`
 	TimeZone           string          `json:"time_zone,omitempty" jsonschema:"IANA zone the person lives in; default UTC"`
-	Subject            string          `json:"subject,omitempty" jsonschema:"person (default) or agent"`
 	Origin             string          `json:"origin,omitempty" jsonschema:"person (default) or agent: who authored it"`
 	DerivedFrom        json.RawMessage `json:"derived_from,omitempty" jsonschema:"when an agent promoted a memory candidate: {bank_id, record_id, snapshot}"`
 }
@@ -61,16 +59,15 @@ type CommitmentStatusInput struct {
 }
 type ListCommitmentsInput struct {
 	ListInput
-	Subject string `json:"subject,omitempty" jsonschema:"person (default) or agent"`
-	Status  string `json:"status,omitempty" jsonschema:"open (default), met, missed, renegotiated, waived or all"`
+	Status string `json:"status,omitempty" jsonschema:"open (default), met, missed, renegotiated, waived or all"`
 }
 
-const commitmentCols = `id::text,subject,title,notes,counterparty,consequence,due_at,due_on::text,recurrence,alert_before_minutes,time_zone,status,origin,derived_from,version,deleted_at,created_at,updated_at`
+const commitmentCols = `id::text,title,notes,counterparty,consequence,due_at,due_on::text,recurrence,alert_before_minutes,time_zone,status,origin,derived_from,version,deleted_at,created_at,updated_at`
 
 func scanCommitment(row scanner) (Commitment, error) {
 	var c Commitment
 	var rec, derived []byte
-	err := row.Scan(&c.ID, &c.Subject, &c.Title, &c.Notes, &c.Counterparty, &c.Consequence, &c.DueAt, &c.DueOn, &rec,
+	err := row.Scan(&c.ID, &c.Title, &c.Notes, &c.Counterparty, &c.Consequence, &c.DueAt, &c.DueOn, &rec,
 		&c.AlertBeforeMinutes, &c.TimeZone, &c.Status, &c.Origin, &derived, &c.Version, &c.DeletedAt, &c.CreatedAt, &c.UpdatedAt)
 	if err != nil {
 		return c, err
@@ -107,16 +104,16 @@ func (u *unit) getCommitment(ctx context.Context, key string, forUpdate bool) (C
 }
 
 type commitmentValues struct {
-	title, notes, counterparty, consequence, tz, subject, origin string
-	dueAt, dueOn                                                 *string
-	rec                                                          *Recurrence
-	alert                                                        *int
-	derived                                                      json.RawMessage
+	title, notes, counterparty, consequence, tz, origin string
+	dueAt, dueOn                                        *string
+	rec                                                 *Recurrence
+	alert                                               *int
+	derived                                             json.RawMessage
 }
 
 func (d CommitmentData) values() (commitmentValues, error) {
 	v := commitmentValues{title: strings.TrimSpace(d.Title), notes: d.Notes, counterparty: d.Counterparty,
-		consequence: d.Consequence, tz: d.TimeZone, subject: d.Subject, origin: d.Origin, dueAt: d.DueAt, dueOn: d.DueOn,
+		consequence: d.Consequence, tz: d.TimeZone, origin: d.Origin, dueAt: d.DueAt, dueOn: d.DueOn,
 		rec: d.Recurrence, alert: d.AlertBeforeMinutes}
 	if v.title == "" || len(v.title) > 200 {
 		return v, invalid("title must be 1-200 characters")
@@ -133,12 +130,6 @@ func (d CommitmentData) values() (commitmentValues, error) {
 	loc, e := zone(v.tz)
 	if e != nil {
 		return v, e
-	}
-	if v.subject == "" {
-		v.subject = "person"
-	}
-	if !oneOf(v.subject, "person", "agent") {
-		return v, invalid("subject must be person or agent")
 	}
 	if v.origin == "" {
 		v.origin = "person"
@@ -202,10 +193,10 @@ func createCommitment(ctx context.Context, u *unit, in CreateCommitmentInput) (C
 	if e != nil {
 		return Commitment{}, e
 	}
-	if _, e = u.tx.Exec(ctx, `INSERT INTO life.commitments(id,subject,title,notes,counterparty,consequence,due_at,due_on,recurrence,
+	if _, e = u.tx.Exec(ctx, `INSERT INTO life.commitments(id,title,notes,counterparty,consequence,due_at,due_on,recurrence,
 		alert_before_minutes,time_zone,status,origin,derived_from)
-		VALUES($1,$2,$3,$4,$5,$6,$7::timestamptz,$8::date,$9,$10,$11,'open',$12,$13)`,
-		key, v.subject, v.title, v.notes, v.counterparty, v.consequence, v.dueAt, v.dueOn, v.rec, v.alert, v.tz, v.origin, v.derived); e != nil {
+		VALUES($1,$2,$3,$4,$5,$6::timestamptz,$7::date,$8,$9,$10,'open',$11,$12)`,
+		key, v.title, v.notes, v.counterparty, v.consequence, v.dueAt, v.dueOn, v.rec, v.alert, v.tz, v.origin, v.derived); e != nil {
 		return Commitment{}, e
 	}
 	c, e := u.getCommitment(ctx, key, false)
@@ -230,9 +221,9 @@ func updateCommitment(ctx context.Context, u *unit, in UpdateCommitmentInput) (C
 	if e != nil {
 		return old, e
 	}
-	if _, e = u.tx.Exec(ctx, `UPDATE life.commitments SET subject=$2,title=$3,notes=$4,counterparty=$5,consequence=$6,due_at=$7::timestamptz,
-		due_on=$8::date,recurrence=$9,alert_before_minutes=$10,time_zone=$11,origin=$12,derived_from=$13,version=version+1,updated_at=now()
-		WHERE id=$1`, old.ID, v.subject, v.title, v.notes, v.counterparty, v.consequence, v.dueAt, v.dueOn, v.rec, v.alert, v.tz, v.origin, v.derived); e != nil {
+	if _, e = u.tx.Exec(ctx, `UPDATE life.commitments SET title=$2,notes=$3,counterparty=$4,consequence=$5,due_at=$6::timestamptz,
+		due_on=$7::date,recurrence=$8,alert_before_minutes=$9,time_zone=$10,origin=$11,derived_from=$12,version=version+1,updated_at=now()
+		WHERE id=$1`, old.ID, v.title, v.notes, v.counterparty, v.consequence, v.dueAt, v.dueOn, v.rec, v.alert, v.tz, v.origin, v.derived); e != nil {
 		return old, e
 	}
 	c, e := u.getCommitment(ctx, old.ID, false)
@@ -270,7 +261,7 @@ func setCommitmentStatus(ctx context.Context, u *unit, in CommitmentStatusInput,
 	if e != nil {
 		return old, e
 	}
-	activity, e := u.insertActivity(ctx, "", old.Subject, "person", "occurrence", text, now, "person", "person", nil)
+	activity, e := u.insertActivity(ctx, "", "person", "occurrence", text, now, "person", "person", nil)
 	if e != nil {
 		return old, e
 	}
@@ -323,14 +314,7 @@ func listCommitments(ctx context.Context, u *unit, in ListCommitmentsInput) (Pag
 	if e != nil {
 		return result, e
 	}
-	subject := in.Subject
-	if subject == "" {
-		subject = "person"
-	}
-	if !oneOf(subject, "person", "agent") {
-		return result, invalid("subject must be person or agent")
-	}
-	where, args := []string{"subject=$1"}, []any{subject}
+	where, args := []string{"TRUE"}, []any{}
 	arg := func(v any) string { args = append(args, v); return "$" + strconv.Itoa(len(args)) }
 	status := in.Status
 	if status == "" {

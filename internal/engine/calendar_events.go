@@ -12,7 +12,6 @@ import (
 // or it occurs. A time is required, and repeat or an alert is optional.
 type CalendarEvent struct {
 	ID                 string          `json:"id"`
-	Subject            string          `json:"subject" jsonschema:"person (the default) or agent"`
 	Title              string          `json:"title"`
 	Notes              string          `json:"notes"`
 	At                 time.Time       `json:"at" jsonschema:"when it starts"`
@@ -20,7 +19,6 @@ type CalendarEvent struct {
 	TimeZone           string          `json:"time_zone"`
 	Recurrence         *Recurrence     `json:"recurrence" jsonschema:"how it repeats, or null for a one-off"`
 	AlertBeforeMinutes *int            `json:"alert_before_minutes" jsonschema:"tell the owner this many minutes before at, or null"`
-	SessionKey         string          `json:"session_key,omitempty" jsonschema:"for an agent's event, the conversation its alert wakes"`
 	SnoozedUntil       *time.Time      `json:"snoozed_until"`
 	CancelledAt        *time.Time      `json:"cancelled_at" jsonschema:"when it was cancelled, or null"`
 	Origin             string          `json:"origin" jsonschema:"person or agent: who authored it"`
@@ -51,19 +49,18 @@ type SnoozeEventInput struct {
 }
 type ListEventsInput struct {
 	ListInput
-	Subject string `json:"subject,omitempty" jsonschema:"person (default) or agent"`
-	Status  string `json:"status,omitempty" jsonschema:"upcoming (default), past, cancelled or all"`
-	After   string `json:"after,omitempty" jsonschema:"RFC 3339; only events at or after this time"`
-	Before  string `json:"before,omitempty" jsonschema:"RFC 3339; only events before this time"`
+	Status string `json:"status,omitempty" jsonschema:"upcoming (default), past, cancelled or all"`
+	After  string `json:"after,omitempty" jsonschema:"RFC 3339; only events at or after this time"`
+	Before string `json:"before,omitempty" jsonschema:"RFC 3339; only events before this time"`
 }
 
-const eventCols = `id::text,subject,title,notes,at,minutes,time_zone,recurrence,alert_before_minutes,coalesce(session_key,''),snoozed_until,cancelled_at,origin,derived_from,version,deleted_at,created_at,updated_at`
+const eventCols = `id::text,title,notes,at,minutes,time_zone,recurrence,alert_before_minutes,snoozed_until,cancelled_at,origin,derived_from,version,deleted_at,created_at,updated_at`
 
 func scanEvent(row scanner) (CalendarEvent, error) {
 	var e CalendarEvent
 	var rec, derived []byte
-	err := row.Scan(&e.ID, &e.Subject, &e.Title, &e.Notes, &e.At, &e.Minutes, &e.TimeZone, &rec, &e.AlertBeforeMinutes,
-		&e.SessionKey, &e.SnoozedUntil, &e.CancelledAt, &e.Origin, &derived, &e.Version, &e.DeletedAt, &e.CreatedAt, &e.UpdatedAt)
+	err := row.Scan(&e.ID, &e.Title, &e.Notes, &e.At, &e.Minutes, &e.TimeZone, &rec, &e.AlertBeforeMinutes,
+		&e.SnoozedUntil, &e.CancelledAt, &e.Origin, &derived, &e.Version, &e.DeletedAt, &e.CreatedAt, &e.UpdatedAt)
 	if err != nil {
 		return e, err
 	}
@@ -113,14 +110,10 @@ func createEvent(ctx context.Context, u *unit, in CreateEventInput) (CalendarEve
 	if e != nil {
 		return CalendarEvent{}, e
 	}
-	session, e := u.sessionFor(v)
-	if e != nil {
-		return CalendarEvent{}, e
-	}
-	if _, e = u.tx.Exec(ctx, `INSERT INTO life.events(id,subject,title,notes,at,minutes,time_zone,recurrence,alert_before_minutes,
-		session_key,origin,derived_from)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,NULLIF($10,''),$11,$12)`,
-		key, v.subject, title, notes, v.at, v.minutes, v.tz, jsonOrNil(v.rec), v.alert, session, v.origin, v.derived); e != nil {
+	if _, e = u.tx.Exec(ctx, `INSERT INTO life.events(id,title,notes,at,minutes,time_zone,recurrence,alert_before_minutes,
+		origin,derived_from)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+		key, title, notes, v.at, v.minutes, v.tz, jsonOrNil(v.rec), v.alert, v.origin, v.derived); e != nil {
 		return CalendarEvent{}, e
 	}
 	ev, e := u.getEvent(ctx, key, false)
@@ -149,16 +142,9 @@ func updateEvent(ctx context.Context, u *unit, in UpdateEventInput) (CalendarEve
 	if e != nil {
 		return old, e
 	}
-	session, e := u.sessionFor(v)
-	if e != nil {
-		return old, e
-	}
-	if session == "" {
-		session = old.SessionKey
-	}
-	if _, e = u.tx.Exec(ctx, `UPDATE life.events SET subject=$2,title=$3,notes=$4,at=$5,minutes=$6,time_zone=$7,recurrence=$8,
-		alert_before_minutes=$9,session_key=NULLIF($10,''),origin=$11,derived_from=$12,snoozed_until=NULL,version=version+1,updated_at=now()
-		WHERE id=$1`, old.ID, v.subject, title, notes, v.at, v.minutes, v.tz, jsonOrNil(v.rec), v.alert, session, v.origin, v.derived); e != nil {
+	if _, e = u.tx.Exec(ctx, `UPDATE life.events SET title=$2,notes=$3,at=$4,minutes=$5,time_zone=$6,recurrence=$7,
+		alert_before_minutes=$8,origin=$9,derived_from=$10,snoozed_until=NULL,version=version+1,updated_at=now()
+		WHERE id=$1`, old.ID, title, notes, v.at, v.minutes, v.tz, jsonOrNil(v.rec), v.alert, v.origin, v.derived); e != nil {
 		return old, e
 	}
 	return u.eventChanged(ctx, old)
@@ -258,13 +244,6 @@ func listEvents(ctx context.Context, u *unit, in ListEventsInput) (Page[Calendar
 	if e != nil {
 		return result, e
 	}
-	subject := in.Subject
-	if subject == "" {
-		subject = "person"
-	}
-	if !oneOf(subject, "person", "agent") {
-		return result, invalid("subject must be person or agent")
-	}
 	status := in.Status
 	if status == "" {
 		status = "upcoming"
@@ -272,7 +251,7 @@ func listEvents(ctx context.Context, u *unit, in ListEventsInput) (Page[Calendar
 	if !oneOf(status, "upcoming", "past", "cancelled", "all") {
 		return result, invalid("status must be upcoming, past, cancelled or all")
 	}
-	where, args := []string{"subject=$1"}, []any{subject}
+	where, args := []string{"TRUE"}, []any{}
 	arg := func(v any) string { args = append(args, v); return "$" + strconv.Itoa(len(args)) }
 	switch state {
 	case "active":

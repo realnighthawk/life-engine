@@ -13,7 +13,6 @@ import (
 // task having existed at all ("I called the dentist").
 type Activity struct {
 	ID          string          `json:"id"`
-	Subject     string          `json:"subject" jsonschema:"person (the default) or agent"`
 	Actor       string          `json:"actor" jsonschema:"person, agent or external"`
 	Kind        string          `json:"kind" jsonschema:"action, occurrence or measurement"`
 	Text        string          `json:"text"`
@@ -30,7 +29,6 @@ type ActivityData struct {
 	Text        string          `json:"text" jsonschema:"what happened, 1-2000 characters"`
 	OccurredAt  string          `json:"occurred_at" jsonschema:"RFC 3339 instant it happened"`
 	Source      string          `json:"source,omitempty" jsonschema:"person (default), agent or connector"`
-	Subject     string          `json:"subject,omitempty" jsonschema:"person (default) or agent"`
 	Origin      string          `json:"origin,omitempty" jsonschema:"person (default) or agent: who authored the record"`
 	DerivedFrom json.RawMessage `json:"derived_from,omitempty" jsonschema:"when an agent promoted a memory candidate: {bank_id, record_id, snapshot}"`
 }
@@ -47,19 +45,18 @@ type CorrectActivityInput struct {
 }
 type ListActivitiesInput struct {
 	ListInput
-	Subject string `json:"subject,omitempty" jsonschema:"person (default) or agent"`
-	Actor   string `json:"actor,omitempty" jsonschema:"person, agent or external"`
-	Kind    string `json:"kind,omitempty" jsonschema:"action, occurrence or measurement"`
-	After   string `json:"after,omitempty" jsonschema:"RFC 3339; only activity at or after this time"`
-	Before  string `json:"before,omitempty" jsonschema:"RFC 3339; only activity before this time"`
+	Actor  string `json:"actor,omitempty" jsonschema:"person, agent or external"`
+	Kind   string `json:"kind,omitempty" jsonschema:"action, occurrence or measurement"`
+	After  string `json:"after,omitempty" jsonschema:"RFC 3339; only activity at or after this time"`
+	Before string `json:"before,omitempty" jsonschema:"RFC 3339; only activity before this time"`
 }
 
-const activityCols = `id::text,subject,actor,kind,text,occurred_at,source,origin,derived_from,created_at`
+const activityCols = `id::text,actor,kind,text,occurred_at,source,origin,derived_from,created_at`
 
 func scanActivity(row scanner) (Activity, error) {
 	var a Activity
 	var derived []byte
-	if err := row.Scan(&a.ID, &a.Subject, &a.Actor, &a.Kind, &a.Text, &a.OccurredAt, &a.Source, &a.Origin, &derived, &a.CreatedAt); err != nil {
+	if err := row.Scan(&a.ID, &a.Actor, &a.Kind, &a.Text, &a.OccurredAt, &a.Source, &a.Origin, &derived, &a.CreatedAt); err != nil {
 		return a, err
 	}
 	if len(derived) > 0 {
@@ -83,7 +80,7 @@ func (u *unit) getActivity(ctx context.Context, key string) (Activity, error) {
 
 // insertActivity is the one append. Commitments and tasks call it in their own transaction, so the evidence and the
 // change land together.
-func (u *unit) insertActivity(ctx context.Context, id, subject, actor, kind, text string, occurredAt time.Time, source, origin string, derived json.RawMessage) (Activity, error) {
+func (u *unit) insertActivity(ctx context.Context, id, actor, kind, text string, occurredAt time.Time, source, origin string, derived json.RawMessage) (Activity, error) {
 	key, e := createID(id)
 	if e != nil {
 		return Activity{}, e
@@ -113,17 +110,11 @@ func (u *unit) insertActivity(ctx context.Context, id, subject, actor, kind, tex
 	if !oneOf(source, "person", "agent", "connector") {
 		return Activity{}, invalid("source must be person, agent or connector")
 	}
-	if subject == "" {
-		subject = "person"
-	}
-	if !oneOf(subject, "person", "agent") {
-		return Activity{}, invalid("subject must be person or agent")
-	}
 	if !oneOf(origin, "person", "agent") {
 		return Activity{}, invalid("origin must be person or agent")
 	}
-	if _, e = u.tx.Exec(ctx, `INSERT INTO life.activities(id,subject,actor,kind,text,occurred_at,source,origin,derived_from)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, key, subject, actor, kind, text, occurredAt.UTC(), source, origin, derived); e != nil {
+	if _, e = u.tx.Exec(ctx, `INSERT INTO life.activities(id,actor,kind,text,occurred_at,source,origin,derived_from)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, key, actor, kind, text, occurredAt.UTC(), source, origin, derived); e != nil {
 		return Activity{}, e
 	}
 	return u.getActivity(ctx, key)
@@ -142,7 +133,7 @@ func recordActivity(ctx context.Context, u *unit, in RecordActivityInput) (Activ
 	if e != nil {
 		return Activity{}, e
 	}
-	a, e := u.insertActivity(ctx, key, in.Subject, in.Actor, in.Kind, in.Text, at, in.Source, in.Origin, derived)
+	a, e := u.insertActivity(ctx, key, in.Actor, in.Kind, in.Text, at, in.Source, in.Origin, derived)
 	if e != nil {
 		return a, e
 	}
@@ -183,14 +174,7 @@ func listActivities(ctx context.Context, u *unit, in ListActivitiesInput) (Page[
 	if e != nil {
 		return result, e
 	}
-	subject := in.Subject
-	if subject == "" {
-		subject = "person"
-	}
-	if !oneOf(subject, "person", "agent") {
-		return result, invalid("subject must be person or agent")
-	}
-	where, args := []string{"subject=$1"}, []any{subject}
+	where, args := []string{"TRUE"}, []any{}
 	arg := func(v any) string { args = append(args, v); return "$" + strconv.Itoa(len(args)) }
 	if in.Actor != "" {
 		if !oneOf(in.Actor, "person", "agent", "external") {

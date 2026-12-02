@@ -21,7 +21,6 @@ func TestDayIsAViewOfTasksAndEventsWithOverdueCarriedForward(t *testing.T) {
 	execute[engine.Task](t, s, "tasks_complete", map[string]any{"idempotency_key": key(), "id": done.ID, "expected_version": 1})
 	execute[engine.Task](t, s, "tasks_create", map[string]any{"idempotency_key": key(), "title": "Tomorrow", "at": at(1, 9)})
 	execute[engine.Task](t, s, "tasks_create", map[string]any{"idempotency_key": key(), "title": "No time"})
-	execute[engine.Task](t, s, "tasks_create", map[string]any{"idempotency_key": key(), "title": "Agent's", "subject": "agent", "at": at(0, 10)})
 
 	d := execute[engine.Day](t, s, "day_get", map[string]any{})
 	title := func(e engine.DayEntry) string {

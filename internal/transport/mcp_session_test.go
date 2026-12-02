@@ -15,7 +15,7 @@ import (
 	"github.com/realnighthawk/life-engine/internal/store/postgres"
 )
 
-// The hub forwards the calling agent session as MCP _meta; what the call creates must remember it.
+// The hub forwards the calling agent session as MCP _meta; an artifact the call creates remembers the agent.
 func TestMCPCallRecordsTheCallingSession(t *testing.T) {
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
@@ -56,13 +56,13 @@ func TestMCPCallRecordsTheCallingSession(t *testing.T) {
 		return out
 	}
 	key := "agent:main:web:user:meta-test:session:s1"
-	at := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
-	created := call("tasks_create", map[string]any{"idempotency_key": "meta-" + time.Now().Format("150405.000000"), "title": "Via MCP", "subject": "agent",
-		"at": at, "alert_before_minutes": 0}, map[string]any{engine.SessionMetaKey: key})
-	got := call("tasks_get", map[string]any{"id": created["id"]}, nil)
-	// An agent's item wakes the user-stable conversation: the key without its per-branch ":session:<id>" suffix.
-	if want := "agent:main:web:user:meta-test"; got["session_key"] != want {
-		t.Fatalf("session_key = %v, want %s", got["session_key"], want)
+	created := call("artifacts_create", map[string]any{"idempotency_key": "meta-" + time.Now().Format("150405.000000"), "title": "Via MCP", "template": "document.v1",
+		"params": map[string]any{"pages": []any{map[string]any{"id": "main", "sections": []any{map[string]any{"id": "s", "title": "T",
+			"blocks": []any{map[string]any{"id": "b", "kind": "markdown", "markdown": "hello"}}}}}}}}, map[string]any{engine.SessionMetaKey: key})
+	got := call("artifacts_get", map[string]any{"id": created["id"]}, nil)
+	// The artifact remembers which agent made it, from the session the hub forwarded.
+	if want := "main"; got["agent_id"] != want {
+		t.Fatalf("agent_id = %v, want %s", got["agent_id"], want)
 	}
 }
 

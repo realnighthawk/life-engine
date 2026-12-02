@@ -11,9 +11,9 @@ import (
 	"time"
 )
 
-// An alert is when a task or an event tells its owner. The engine owns the clock (project-hub ADR 0008): the record says
-// what, and the engine keeps a Temporal Schedule armed to match it, creating, updating in place and removing it as the
-// record changes. Nothing outside the engine creates a timer.
+// An alert is when a task or an event tells the person. The engine keeps a Temporal Schedule armed to match it, creating,
+// updating in place and removing it as the record changes. (The agent's own timers and event watches are the harness's:
+// project-hub life-engine ADR 0014.)
 
 // AlertSpec is one Schedule a record should have. Name is "main" (the record's own alert) or "snooze" (a one-shot
 // deferral).
@@ -47,8 +47,6 @@ type Waker interface {
 	Apply(ctx context.Context, itemID string, spec AlertSpec) error
 	Remove(ctx context.Context, itemID, name string) error
 	Exists(ctx context.Context, itemID, name string) (bool, error)
-	// Wake delivers one wake into a conversation as a workflow named workflowID, so starting it twice is one wake.
-	Wake(ctx context.Context, workflowID string, w FireWake) error
 }
 
 // alertGrace is how far past its time a one-shot alert is still armed. Temporal does not fire a calendar time already gone,
@@ -112,28 +110,28 @@ func offsetOf(t time.Time, every time.Duration) time.Duration {
 // scheduledItem is the timing half of a task or an event, read across both tables for the clock. An event's
 // cancelled_at is read as done_at, so a cancelled event is treated like a finished task: nothing to fire.
 type scheduledItem struct {
-	ID, Kind, Subject, Title, Notes, TimeZone, SessionKey string
-	At                                                    *time.Time
-	Recurrence                                            *Recurrence
-	Alert                                                 *int
-	SnoozedUntil, DoneAt, DeletedAt                       *time.Time
-	IsPriority                                            bool
-	Armed                                                 string
+	ID, Kind, Title, Notes, TimeZone string
+	At                               *time.Time
+	Recurrence                       *Recurrence
+	Alert                            *int
+	SnoozedUntil, DoneAt, DeletedAt  *time.Time
+	IsPriority                       bool
+	Armed                            string
 }
 
-const scheduledCols = `id::text,kind,subject,title,notes,at,time_zone,recurrence,alert_before_minutes,coalesce(session_key,''),snoozed_until,done_at,is_priority,deleted_at,coalesce(armed,'')`
-const scheduledFrom = `(SELECT id::text AS id,'task' AS kind,subject,title,notes,at,time_zone,recurrence,alert_before_minutes,
-		coalesce(session_key,'') AS session_key,snoozed_until,done_at,is_priority,deleted_at,coalesce(armed,'') AS armed
+const scheduledCols = `id::text,kind,title,notes,at,time_zone,recurrence,alert_before_minutes,snoozed_until,done_at,is_priority,deleted_at,coalesce(armed,'')`
+const scheduledFrom = `(SELECT id::text AS id,'task' AS kind,title,notes,at,time_zone,recurrence,alert_before_minutes,
+		snoozed_until,done_at,is_priority,deleted_at,coalesce(armed,'') AS armed
 		FROM life.tasks
 	UNION ALL
-	SELECT id::text,'event',subject,title,notes,at,time_zone,recurrence,alert_before_minutes,
-		coalesce(session_key,''),snoozed_until,cancelled_at,false,deleted_at,coalesce(armed,'')
+	SELECT id::text,'event',title,notes,at,time_zone,recurrence,alert_before_minutes,
+		snoozed_until,cancelled_at,false,deleted_at,coalesce(armed,'')
 		FROM life.events) s`
 
 func scanScheduled(row scanner) (scheduledItem, error) {
 	var it scheduledItem
 	var rec []byte
-	err := row.Scan(&it.ID, &it.Kind, &it.Subject, &it.Title, &it.Notes, &it.At, &it.TimeZone, &rec, &it.Alert, &it.SessionKey,
+	err := row.Scan(&it.ID, &it.Kind, &it.Title, &it.Notes, &it.At, &it.TimeZone, &rec, &it.Alert,
 		&it.SnoozedUntil, &it.DoneAt, &it.IsPriority, &it.DeletedAt, &it.Armed)
 	if err != nil {
 		return it, err
@@ -207,9 +205,6 @@ func (s *Service) SetWaker(ctx context.Context, w Waker, every time.Duration) {
 		for {
 			if err := s.SyncAlerts(ctx); err != nil {
 				slog.Error("alert sync failed", "error", err)
-			}
-			if err := s.SendWatchWakes(ctx); err != nil {
-				slog.Error("watch wakes failed", "error", err)
 			}
 			select {
 			case <-ctx.Done():
@@ -305,16 +300,12 @@ func (s *Service) syncOne(ctx context.Context, it scheduledItem, now time.Time) 
 }
 
 // Fire is what an alert coming due asks of the engine, called by the workflow its Schedule starts. It decides what is to be
-// delivered and returns it; delivering is the workflow's job, as an activity with retries. A person's record returns the
-// notice for the gateway to store and push (ADR 0008); an agent's returns the conversation to wake and what to wake it
-// with. A record that is gone, done, deleted or already cleared for this occurrence fires nothing.
+// delivered and returns it; delivering is the workflow's job, as an activity with retries: the notice goes to the gateway to
+// store and push. A record that is gone, done, deleted or already cleared for this occurrence fires nothing.
 type FireResult struct {
-	Fired bool   `json:"fired"`
-	Skip  string `json:"skip,omitempty"`
-	// Notify is set for a person's record: post it to the gateway.
+	Fired  bool        `json:"fired"`
+	Skip   string      `json:"skip,omitempty"`
 	Notify *FireNotice `json:"notify,omitempty"`
-	// Wake is set for an agent's record: deliver it into SessionKey.
-	Wake *FireWake `json:"wake,omitempty"`
 }
 
 // FireNotice is a person's alert as the gateway's events intake takes it. EventID names the occurrence, so a retried delivery
@@ -327,12 +318,6 @@ type FireNotice struct {
 	Priority   string `json:"priority"`
 	LinkEntity string `json:"link_entity"`
 	LinkID     string `json:"link_id"`
-}
-type FireWake struct {
-	SessionKey string `json:"session_key"`
-	WakeID     string `json:"wake_id"`
-	Objective  string `json:"objective"`
-	Why        string `json:"why,omitempty"`
 }
 
 func (s *Service) Fire(ctx context.Context, itemID string, scheduled time.Time) (FireResult, error) {
@@ -367,17 +352,6 @@ func (s *Service) Fire(ctx context.Context, itemID string, scheduled time.Time) 
 		if cleared {
 			return FireResult{Skip: "the occurrence is already cleared"}, nil
 		}
-	}
-	if it.Subject == "agent" {
-		if it.SessionKey == "" {
-			return FireResult{}, fmt.Errorf("agent %s %s has an alert but no conversation to wake", it.Kind, it.ID)
-		}
-		objective := it.Title
-		if it.Notes != "" {
-			objective += "\n\n" + it.Notes
-		}
-		return FireResult{Fired: true, Wake: &FireWake{SessionKey: it.SessionKey, WakeID: fmt.Sprintf("item:%s@%d", it.ID, occurrence.Unix()),
-			Objective: objective, Why: "This is your own " + it.Kind + ", set to come due now."}}, nil
 	}
 	loc, _ := zone(it.TimeZone)
 	body := it.Notes

@@ -59,20 +59,19 @@ func TestTheActionStartsFireWorkflowOnTheEnginesOwnQueue(t *testing.T) {
 	require.Equal(t, FireInput{ItemID: "i1", Name: "main"}, a.Args[0])
 }
 
-func fireEnv(t *testing.T, fire func(FireScheduled) (engine.FireResult, error), wake func(engine.FireWake) error, scheduled time.Time) *testsuite.TestWorkflowEnvironment {
+func fireEnv(t *testing.T, fire func(FireScheduled) (engine.FireResult, error), notify func(engine.FireNotice) error, scheduled time.Time) *testsuite.TestWorkflowEnvironment {
 	var ts testsuite.WorkflowTestSuite
 	env := ts.NewTestWorkflowEnvironment()
 	env.RegisterActivityWithOptions(func(_ context.Context, in FireScheduled) (engine.FireResult, error) { return fire(in) }, activity.RegisterOptions{Name: "Fire"})
-	env.RegisterActivityWithOptions(func(_ context.Context, w engine.FireWake) error { return wake(w) }, activity.RegisterOptions{Name: "WakeSession"})
+	env.RegisterActivityWithOptions(func(_ context.Context, n engine.FireNotice) error { return notify(n) }, activity.RegisterOptions{Name: "Notify"})
 	env.SetStartTime(scheduled)
 	env.SetTypedSearchAttributesOnStart(temporal.NewSearchAttributes(saScheduledStart.ValueSet(scheduled)))
 	return env
 }
 
-func TestAPersonsAlertIsPostedToTheGatewayAndWakesNoOne(t *testing.T) {
+func TestAPersonsAlertIsPostedToTheGateway(t *testing.T) {
 	at := time.Date(2026, 10, 12, 8, 50, 0, 0, time.UTC)
 	var fired FireScheduled
-	woke := false
 	notice := engine.FireNotice{EventID: "item:i1@1", Title: "Call Sam", Priority: "high", LinkEntity: "task", LinkID: "i1"}
 	var posted *engine.FireNotice
 	var ts testsuite.WorkflowTestSuite
@@ -82,14 +81,12 @@ func TestAPersonsAlertIsPostedToTheGatewayAndWakesNoOne(t *testing.T) {
 		return engine.FireResult{Fired: true, Notify: &notice}, nil
 	}, activity.RegisterOptions{Name: "Fire"})
 	env.RegisterActivityWithOptions(func(_ context.Context, n engine.FireNotice) error { posted = &n; return nil }, activity.RegisterOptions{Name: "Notify"})
-	env.RegisterActivityWithOptions(func(_ context.Context, w engine.FireWake) error { woke = true; return nil }, activity.RegisterOptions{Name: "WakeSession"})
 	env.SetStartTime(at)
 	env.SetTypedSearchAttributesOnStart(temporal.NewSearchAttributes(saScheduledStart.ValueSet(at)))
 	env.ExecuteWorkflow(FireWorkflow, FireInput{ItemID: "i1", Name: "main"})
 	require.NoError(t, env.GetWorkflowError())
 	require.Equal(t, FireScheduled{ItemID: "i1", Scheduled: at}, fired) // the occurrence is the scheduled instant
 	require.Equal(t, &notice, posted)
-	require.False(t, woke)
 }
 
 func gatewayActivities(url, token string) *Activities {
@@ -135,22 +132,11 @@ func TestAGatewayThatCannotTakeTheAlertFailsItLoudly(t *testing.T) {
 	require.True(t, errors.As(err, &app) && app.NonRetryable(), "no URL is a configuration fault, not a transient one: %v", err)
 }
 
-func TestAnAgentsAlertWakesItsConversation(t *testing.T) {
-	var got engine.FireWake
-	env := fireEnv(t, func(FireScheduled) (engine.FireResult, error) {
-		return engine.FireResult{Fired: true, Wake: &engine.FireWake{SessionKey: "agent:main:ios:user:u1", WakeID: "item:i1@1", Objective: "Check the deploy"}}, nil
-	}, func(w engine.FireWake) error { got = w; return nil }, time.Date(2026, 10, 12, 9, 0, 0, 0, time.UTC))
-	env.ExecuteWorkflow(FireWorkflow, FireInput{ItemID: "i1", Name: "main"})
-	require.NoError(t, env.GetWorkflowError())
-	require.Equal(t, "agent:main:ios:user:u1", got.SessionKey)
-	require.Equal(t, "Check the deploy", got.Objective)
-}
-
 func TestADeliveryThatKeepsFailingFailsTheWorkflowWhereItCanBeSeen(t *testing.T) {
 	calls := 0
 	env := fireEnv(t, func(FireScheduled) (engine.FireResult, error) {
-		return engine.FireResult{Fired: true, Wake: &engine.FireWake{SessionKey: "s", WakeID: "w", Objective: "o"}}, nil
-	}, func(engine.FireWake) error { calls++; return errors.New("coordinator unreachable") }, time.Date(2026, 10, 12, 9, 0, 0, 0, time.UTC))
+		return engine.FireResult{Fired: true, Notify: &engine.FireNotice{EventID: "item:i1@1", Title: "Call Sam"}}, nil
+	}, func(engine.FireNotice) error { calls++; return errors.New("the gateway is down") }, time.Date(2026, 10, 12, 9, 0, 0, 0, time.UTC))
 	env.ExecuteWorkflow(FireWorkflow, FireInput{ItemID: "i1", Name: "main"})
 	require.Error(t, env.GetWorkflowError())
 	require.Equal(t, 6, calls) // retried, then given up on loudly

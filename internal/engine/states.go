@@ -13,7 +13,6 @@ import (
 // is open JSON so "vegetarian", 3 and a location all fit one shape.
 type State struct {
 	ID          string          `json:"id"`
-	Subject     string          `json:"subject" jsonschema:"person (the default) or agent"`
 	Kind        string          `json:"kind" jsonschema:"fact, preference, constraint or need"`
 	Topic       string          `json:"topic" jsonschema:"what it is about, such as running or passport"`
 	Predicate   string          `json:"predicate" jsonschema:"what is true of it, such as current distance"`
@@ -41,7 +40,6 @@ type StateData struct {
 	ValidTo     *string         `json:"valid_to,omitempty" jsonschema:"RFC 3339 instant it stopped being true"`
 	Source      string          `json:"source,omitempty" jsonschema:"person (default), agent or observation"`
 	Status      string          `json:"status,omitempty" jsonschema:"confirmed (default), retracted or superseded"`
-	Subject     string          `json:"subject,omitempty" jsonschema:"person (default) or agent"`
 	Origin      string          `json:"origin,omitempty" jsonschema:"person (default) or agent: who authored it"`
 	DerivedFrom json.RawMessage `json:"derived_from,omitempty" jsonschema:"when an agent promoted a memory candidate: {bank_id, record_id, snapshot}"`
 }
@@ -56,18 +54,17 @@ type UpdateStateInput struct {
 }
 type ListStatesInput struct {
 	ListInput
-	Subject string `json:"subject,omitempty" jsonschema:"person (default) or agent"`
-	Kind    string `json:"kind,omitempty" jsonschema:"fact, preference, constraint, need or all"`
-	Status  string `json:"status,omitempty" jsonschema:"confirmed (default), retracted, superseded or all"`
-	Topic   string `json:"topic,omitempty" jsonschema:"only states about this topic"`
+	Kind   string `json:"kind,omitempty" jsonschema:"fact, preference, constraint, need or all"`
+	Status string `json:"status,omitempty" jsonschema:"confirmed (default), retracted, superseded or all"`
+	Topic  string `json:"topic,omitempty" jsonschema:"only states about this topic"`
 }
 
-const stateCols = `id::text,subject,kind,topic,predicate,value,notes,valid_from,valid_to,source,status,origin,derived_from,version,deleted_at,created_at,updated_at`
+const stateCols = `id::text,kind,topic,predicate,value,notes,valid_from,valid_to,source,status,origin,derived_from,version,deleted_at,created_at,updated_at`
 
 func scanState(row scanner) (State, error) {
 	var s State
 	var value, derived []byte
-	err := row.Scan(&s.ID, &s.Subject, &s.Kind, &s.Topic, &s.Predicate, &value, &s.Notes, &s.ValidFrom, &s.ValidTo,
+	err := row.Scan(&s.ID, &s.Kind, &s.Topic, &s.Predicate, &value, &s.Notes, &s.ValidFrom, &s.ValidTo,
 		&s.Source, &s.Status, &s.Origin, &derived, &s.Version, &s.DeletedAt, &s.CreatedAt, &s.UpdatedAt)
 	if err != nil {
 		return s, err
@@ -102,15 +99,15 @@ func (u *unit) getState(ctx context.Context, key string, forUpdate bool) (State,
 }
 
 type stateValues struct {
-	kind, topic, predicate, notes, source, status, subject, origin string
-	value                                                          json.RawMessage
-	from, to                                                       *time.Time
-	derived                                                        json.RawMessage
+	kind, topic, predicate, notes, source, status, origin string
+	value                                                 json.RawMessage
+	from, to                                              *time.Time
+	derived                                               json.RawMessage
 }
 
 func (d StateData) values() (stateValues, error) {
 	v := stateValues{kind: d.Kind, topic: strings.TrimSpace(d.Topic), predicate: strings.TrimSpace(d.Predicate), notes: d.Notes,
-		source: d.Source, status: d.Status, subject: d.Subject, origin: d.Origin, value: d.Value}
+		source: d.Source, status: d.Status, origin: d.Origin, value: d.Value}
 	if v.topic == "" || len(v.topic) > 200 || v.predicate == "" || len(v.predicate) > 200 {
 		return v, invalid("topic and predicate must be 1-200 characters")
 	}
@@ -134,12 +131,6 @@ func (d StateData) values() (stateValues, error) {
 	}
 	if !oneOf(v.status, "confirmed", "retracted", "superseded") {
 		return v, invalid("status must be confirmed, retracted or superseded")
-	}
-	if v.subject == "" {
-		v.subject = "person"
-	}
-	if !oneOf(v.subject, "person", "agent") {
-		return v, invalid("subject must be person or agent")
 	}
 	if v.origin == "" {
 		v.origin = "person"
@@ -181,9 +172,9 @@ func createState(ctx context.Context, u *unit, in CreateStateInput) (State, erro
 	if e != nil {
 		return State{}, e
 	}
-	if _, e = u.tx.Exec(ctx, `INSERT INTO life.states(id,subject,kind,topic,predicate,value,notes,valid_from,valid_to,source,status,origin,derived_from)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8::timestamptz,$9::timestamptz,$10,$11,$12,$13)`,
-		key, v.subject, v.kind, v.topic, v.predicate, v.value, v.notes, v.from, v.to, v.source, v.status, v.origin, v.derived); e != nil {
+	if _, e = u.tx.Exec(ctx, `INSERT INTO life.states(id,kind,topic,predicate,value,notes,valid_from,valid_to,source,status,origin,derived_from)
+		VALUES($1,$2,$3,$4,$5,$6,$7::timestamptz,$8::timestamptz,$9,$10,$11,$12)`,
+		key, v.kind, v.topic, v.predicate, v.value, v.notes, v.from, v.to, v.source, v.status, v.origin, v.derived); e != nil {
 		return State{}, e
 	}
 	s, e := u.getState(ctx, key, false)
@@ -208,9 +199,9 @@ func updateState(ctx context.Context, u *unit, in UpdateStateInput) (State, erro
 	if e != nil {
 		return old, e
 	}
-	if _, e = u.tx.Exec(ctx, `UPDATE life.states SET subject=$2,kind=$3,topic=$4,predicate=$5,value=$6,notes=$7,valid_from=$8::timestamptz,
-		valid_to=$9::timestamptz,source=$10,status=$11,origin=$12,derived_from=$13,version=version+1,updated_at=now() WHERE id=$1`,
-		old.ID, v.subject, v.kind, v.topic, v.predicate, v.value, v.notes, v.from, v.to, v.source, v.status, v.origin, v.derived); e != nil {
+	if _, e = u.tx.Exec(ctx, `UPDATE life.states SET kind=$2,topic=$3,predicate=$4,value=$5,notes=$6,valid_from=$7::timestamptz,
+		valid_to=$8::timestamptz,source=$9,status=$10,origin=$11,derived_from=$12,version=version+1,updated_at=now() WHERE id=$1`,
+		old.ID, v.kind, v.topic, v.predicate, v.value, v.notes, v.from, v.to, v.source, v.status, v.origin, v.derived); e != nil {
 		return old, e
 	}
 	s, e := u.getState(ctx, old.ID, false)
@@ -275,14 +266,7 @@ func listStates(ctx context.Context, u *unit, in ListStatesInput) (Page[State], 
 	if e != nil {
 		return result, e
 	}
-	subject := in.Subject
-	if subject == "" {
-		subject = "person"
-	}
-	if !oneOf(subject, "person", "agent") {
-		return result, invalid("subject must be person or agent")
-	}
-	where, args := []string{"subject=$1"}, []any{subject}
+	where, args := []string{"TRUE"}, []any{}
 	arg := func(v any) string { args = append(args, v); return "$" + strconv.Itoa(len(args)) }
 	if kind := in.Kind; kind != "" && kind != "all" {
 		if !oneOf(kind, "fact", "preference", "constraint", "need") {

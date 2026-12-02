@@ -2,7 +2,6 @@ package engine_test
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -30,7 +29,7 @@ func TestAPersonsAlertIsHandedBackForTheGatewayAndRecordsNothingHere(t *testing.
 	var first engine.FireResult
 	for i := 0; i < 2; i++ { // a retried firing names the same occurrence
 		res, err := s.Fire(context.Background(), task.ID, fired)
-		if err != nil || !res.Fired || res.Wake != nil || res.Notify == nil {
+		if err != nil || !res.Fired || res.Notify == nil {
 			t.Fatalf("fire: %+v %v", res, err)
 		}
 		if i == 0 {
@@ -72,49 +71,15 @@ func TestAnAlertThatNoLongerMattersFiresNothing(t *testing.T) {
 	}
 }
 
-func TestAnAgentsAlertNamesTheConversationToWake(t *testing.T) {
-	s := integrationService(t)
-	at := time.Now().UTC().Add(time.Hour).Truncate(time.Second)
-	ctx := engine.WithSession(context.Background(), "agent:main:ios:user:u1:session:s9")
-	raw := []byte(`{"idempotency_key":"` + key() + `","title":"Check the deploy","notes":"look at the error rate","subject":"agent","at":"` + at.Format(time.RFC3339) + `","alert_before_minutes":0}`)
-	out, err := s.Execute(ctx, "tasks_create", raw)
-	if err != nil {
-		t.Fatal(engine.PublicError(err))
-	}
-	var task engine.Task
-	mustUnmarshal(t, out, &task)
-	res, err := s.Fire(context.Background(), task.ID, at)
-	if err != nil || !res.Fired || res.Wake == nil {
-		t.Fatalf("fire: %+v %v", res, err)
-	}
-	w := res.Wake
-	if w.SessionKey != "agent:main:ios:user:u1" || w.Objective != "Check the deploy\n\nlook at the error rate" || w.WakeID == "" {
-		t.Fatalf("wake: %+v", w)
-	}
-	if got := pendingNotices(t, s); len(got) != 0 {
-		t.Fatalf("an agent's alert is not a notice to the person: %+v", got)
-	}
-}
-
 type fakeWaker struct {
 	mu      sync.Mutex
 	applied map[string]engine.AlertSpec
 	log     []string
-	wakes   map[string]engine.FireWake // by workflow id: starting one twice is one wake
 	failing bool
 }
 
 func newFakeWaker() *fakeWaker {
-	return &fakeWaker{applied: map[string]engine.AlertSpec{}, wakes: map[string]engine.FireWake{}}
-}
-func (f *fakeWaker) Wake(_ context.Context, id string, w engine.FireWake) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.failing {
-		return errors.New("temporal is down")
-	}
-	f.wakes[id] = w
-	return nil
+	return &fakeWaker{applied: map[string]engine.AlertSpec{}}
 }
 func (f *fakeWaker) Apply(_ context.Context, id string, sp engine.AlertSpec) error {
 	f.mu.Lock()

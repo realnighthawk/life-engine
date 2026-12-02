@@ -19,7 +19,6 @@ type DecisionOption struct {
 
 type Decision struct {
 	ID           string           `json:"id"`
-	Subject      string           `json:"subject"`
 	Question     string           `json:"question"`
 	Kind         string           `json:"kind" jsonschema:"choice or change"`
 	Options      []DecisionOption `json:"options"`
@@ -44,7 +43,6 @@ type DecisionData struct {
 	Options     []DecisionOption `json:"options" jsonschema:"2-10 options; a change needs an option with id accept"`
 	ExpiresAt   *string          `json:"expires_at,omitempty" jsonschema:"RFC 3339 instant it stops being open; optional"`
 	Effect      json.RawMessage  `json:"effect,omitempty" jsonschema:"for change: a batch plan (the same shape as batch_apply) applied when accept is chosen"`
-	Subject     string           `json:"subject,omitempty" jsonschema:"person (default) or agent"`
 	Origin      string           `json:"origin,omitempty" jsonschema:"person (default) or agent: who authored it"`
 	DerivedFrom json.RawMessage  `json:"derived_from,omitempty" jsonschema:"when an agent promoted a memory candidate: {bank_id, record_id, snapshot}"`
 }
@@ -74,16 +72,15 @@ type DeferDecisionInput struct {
 }
 type ListDecisionsInput struct {
 	ListInput
-	Subject string `json:"subject,omitempty" jsonschema:"person (default) or agent"`
-	Status  string `json:"status,omitempty" jsonschema:"open (default), decided, deferred, expired or all"`
+	Status string `json:"status,omitempty" jsonschema:"open (default), decided, deferred, expired or all"`
 }
 
-const decisionCols = `id::text,subject,question,kind,options,status,chosen_option,rationale,decided_by,decided_at,expires_at,effect,origin,derived_from,version,deleted_at,created_at,updated_at`
+const decisionCols = `id::text,question,kind,options,status,chosen_option,rationale,decided_by,decided_at,expires_at,effect,origin,derived_from,version,deleted_at,created_at,updated_at`
 
 func scanDecision(row scanner) (Decision, error) {
 	var d Decision
 	var options, effect, derived []byte
-	err := row.Scan(&d.ID, &d.Subject, &d.Question, &d.Kind, &options, &d.Status, &d.ChosenOption, &d.Rationale, &d.DecidedBy,
+	err := row.Scan(&d.ID, &d.Question, &d.Kind, &options, &d.Status, &d.ChosenOption, &d.Rationale, &d.DecidedBy,
 		&d.DecidedAt, &d.ExpiresAt, &effect, &d.Origin, &derived, &d.Version, &d.DeletedAt, &d.CreatedAt, &d.UpdatedAt)
 	if err != nil {
 		return d, err
@@ -121,15 +118,15 @@ func (u *unit) getDecision(ctx context.Context, key string, forUpdate bool) (Dec
 }
 
 type decisionValues struct {
-	question, kind, subject, origin string
-	options                         []DecisionOption
-	effect                          json.RawMessage
-	expires                         *time.Time
-	derived                         json.RawMessage
+	question, kind, origin string
+	options                []DecisionOption
+	effect                 json.RawMessage
+	expires                *time.Time
+	derived                json.RawMessage
 }
 
 func (d DecisionData) values() (decisionValues, error) {
-	v := decisionValues{question: strings.TrimSpace(d.Question), kind: d.Kind, subject: d.Subject, origin: d.Origin,
+	v := decisionValues{question: strings.TrimSpace(d.Question), kind: d.Kind, origin: d.Origin,
 		options: d.Options, effect: d.Effect}
 	if v.question == "" || len(v.question) > 500 {
 		return v, invalid("question must be 1-500 characters")
@@ -154,12 +151,6 @@ func (d DecisionData) values() (decisionValues, error) {
 		}
 		seen[o.ID] = true
 		v.options[i] = o
-	}
-	if v.subject == "" {
-		v.subject = "person"
-	}
-	if !oneOf(v.subject, "person", "agent") {
-		return v, invalid("subject must be person or agent")
 	}
 	if v.origin == "" {
 		v.origin = "person"
@@ -207,9 +198,9 @@ func createDecision(ctx context.Context, u *unit, in CreateDecisionInput) (Decis
 		return Decision{}, e
 	}
 	options, _ := json.Marshal(v.options)
-	if _, e = u.tx.Exec(ctx, `INSERT INTO life.decisions(id,subject,question,kind,options,expires_at,effect,origin,derived_from)
-		VALUES($1,$2,$3,$4,$5,$6::timestamptz,$7,$8,$9)`,
-		key, v.subject, v.question, v.kind, options, v.expires, v.effect, v.origin, v.derived); e != nil {
+	if _, e = u.tx.Exec(ctx, `INSERT INTO life.decisions(id,question,kind,options,expires_at,effect,origin,derived_from)
+		VALUES($1,$2,$3,$4,$5::timestamptz,$6,$7,$8)`,
+		key, v.question, v.kind, options, v.expires, v.effect, v.origin, v.derived); e != nil {
 		return Decision{}, e
 	}
 	d, e := u.getDecision(ctx, key, false)
@@ -238,9 +229,9 @@ func updateDecision(ctx context.Context, u *unit, in UpdateDecisionInput) (Decis
 		return old, e
 	}
 	options, _ := json.Marshal(v.options)
-	if _, e = u.tx.Exec(ctx, `UPDATE life.decisions SET subject=$2,question=$3,kind=$4,options=$5,expires_at=$6::timestamptz,effect=$7,
-		origin=$8,derived_from=$9,version=version+1,updated_at=now() WHERE id=$1`,
-		old.ID, v.subject, v.question, v.kind, options, v.expires, v.effect, v.origin, v.derived); e != nil {
+	if _, e = u.tx.Exec(ctx, `UPDATE life.decisions SET question=$2,kind=$3,options=$4,expires_at=$5::timestamptz,effect=$6,
+		origin=$7,derived_from=$8,version=version+1,updated_at=now() WHERE id=$1`,
+		old.ID, v.question, v.kind, options, v.expires, v.effect, v.origin, v.derived); e != nil {
 		return old, e
 	}
 	d, e := u.getDecision(ctx, old.ID, false)
@@ -376,14 +367,7 @@ func listDecisions(ctx context.Context, u *unit, in ListDecisionsInput) (Page[De
 	if e != nil {
 		return result, e
 	}
-	subject := in.Subject
-	if subject == "" {
-		subject = "person"
-	}
-	if !oneOf(subject, "person", "agent") {
-		return result, invalid("subject must be person or agent")
-	}
-	where, args := []string{"subject=$1"}, []any{subject}
+	where, args := []string{"TRUE"}, []any{}
 	arg := func(v any) string { args = append(args, v); return "$" + strconv.Itoa(len(args)) }
 	status := in.Status
 	if status == "" {

@@ -14,7 +14,6 @@ import (
 	"github.com/realnighthawk/life-engine/internal/engine"
 	"github.com/realnighthawk/life-engine/internal/store/postgres"
 	"github.com/stretchr/testify/require"
-	enumspb "go.temporal.io/api/enums/v1"
 )
 
 // Needs a real Temporal (with TenantSlug, WakeKind, WakeSubject and WakeUserVisible registered as search attributes on the
@@ -51,7 +50,7 @@ func liveEnvWithGateway(t *testing.T) (*engine.Service, *Clock, *pgxpool.Pool, c
 		w.WriteHeader(200)
 	}))
 	t.Cleanup(gateway.Close)
-	k, err := New(Config{Address: addr, Namespace: "default", TaskQueue: queue, CoordinatorTaskQueue: queue + "-coordinator", TenantSlug: "live", GatewayEventsURL: gateway.URL})
+	k, err := New(Config{Address: addr, Namespace: "default", TaskQueue: queue, TenantSlug: "live", GatewayEventsURL: gateway.URL})
 	require.NoError(t, err)
 	t.Cleanup(k.Close)
 	svc := engine.New(pool)
@@ -86,30 +85,6 @@ func TestLiveAPersonsAlertIsPostedToTheGateway(t *testing.T) {
 	case <-time.After(40 * time.Second):
 		t.Fatal("the gateway never received the alert")
 	}
-}
-
-func TestLiveAnAgentsAlertSignalsItsCoordinator(t *testing.T) {
-	svc, k, _, ctx := liveEnv(t)
-	at := time.Now().UTC().Add(8 * time.Second).Truncate(time.Second)
-	session := "agent:main:ios:user:live-" + strconv.FormatInt(time.Now().UnixNano(), 36)
-	raw, _ := json.Marshal(map[string]any{"idempotency_key": "k" + session, "title": "Check the deploy", "subject": "agent", "at": at.Format(time.RFC3339), "alert_before_minutes": 0})
-	_, err := svc.Execute(engine.WithSession(ctx, session+":session:s1"), "tasks_create", raw)
-	require.NoError(t, err)
-
-	// The coordinator has no worker here, so it is started and holds the Wake signal in its history.
-	require.Eventually(t, func() bool {
-		iter := k.Client().GetWorkflowHistory(ctx, session, "", false, enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
-		for iter.HasNext() {
-			ev, err := iter.Next()
-			if err != nil {
-				return false
-			}
-			if s := ev.GetWorkflowExecutionSignaledEventAttributes(); s != nil && s.SignalName == "Wake" {
-				return true
-			}
-		}
-		return false
-	}, 40*time.Second, time.Second, "the coordinator should have been signalled")
 }
 
 func TestLiveARepeatKeepsLocalWallClockTime(t *testing.T) {

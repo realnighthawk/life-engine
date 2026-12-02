@@ -17,7 +17,7 @@ func attentionGet(ctx context.Context, u *unit, _ struct{}) (Attention, error) {
 		return out, e
 	}
 	rows, e := u.tx.Query(ctx, "SELECT "+commitmentCols+` FROM life.commitments
-		WHERE subject='person' AND deleted_at IS NULL AND status='open'
+		WHERE deleted_at IS NULL AND status='open'
 		  AND ((due_at IS NOT NULL AND due_at <= now()) OR (due_on IS NOT NULL AND due_on <= $1::date))
 		ORDER BY due_at ASC NULLS LAST, due_on ASC NULLS LAST, id LIMIT 50`, today)
 	if e != nil {
@@ -36,7 +36,7 @@ func attentionGet(ctx context.Context, u *unit, _ struct{}) (Attention, error) {
 		return out, e
 	}
 	rows, e = u.tx.Query(ctx, "SELECT "+decisionCols+` FROM life.decisions
-		WHERE subject='person' AND deleted_at IS NULL AND status IN ('open','deferred')
+		WHERE deleted_at IS NULL AND status IN ('open','deferred')
 		  AND (expires_at IS NULL OR expires_at > now())
 		ORDER BY expires_at ASC NULLS LAST, created_at, id LIMIT 50`)
 	if e != nil {
@@ -55,7 +55,7 @@ func attentionGet(ctx context.Context, u *unit, _ struct{}) (Attention, error) {
 		return out, e
 	}
 	rows, e = u.tx.Query(ctx, "SELECT "+taskCols+` FROM life.tasks
-		WHERE subject='person' AND deleted_at IS NULL AND done_at IS NULL AND at IS NOT NULL AND at <= now()
+		WHERE deleted_at IS NULL AND done_at IS NULL AND at IS NOT NULL AND at <= now()
 		ORDER BY at, id LIMIT 50`)
 	if e != nil {
 		return out, e

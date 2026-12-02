@@ -1,0 +1,24 @@
+{
+  "items": [
+    {
+      "id": "e06ab2f6-a8b7-4a75-b3fd-834c8723dd21",
+      "title": "Lisbon trip",
+      "kind": "achieve",
+      "notes": "take the coolers",
+      "ends_on": "2027-06-10",
+      "target": null,
+      "status": "active",
+      "origin": "person",
+      "progress": {
+        "done": 0,
+        "total": 1
+      },
+      "version": 1,
+      "deleted_at": null,
+      "created_at": "2026-12-02T04:42:30.807814Z",
+      "updated_at": "2026-12-02T04:42:30.807814Z"
+    }
+  ],
+  "total": 1,
+  "next_offset": null
+}

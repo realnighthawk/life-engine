@@ -14,7 +14,6 @@ import (
 // agent promoted, when there is one.
 type Intention struct {
 	ID          string          `json:"id"`
-	Subject     string          `json:"subject" jsonschema:"person (the default) or agent"`
 	Title       string          `json:"title"`
 	Kind        string          `json:"kind" jsonschema:"achieve, maintain or experience"`
 	Notes       string          `json:"notes"`
@@ -41,7 +40,6 @@ type IntentionData struct {
 	Notes       string          `json:"notes,omitempty" jsonschema:"short free text, up to 2000 characters"`
 	EndsOn      *string         `json:"ends_on,omitempty" jsonschema:"YYYY-MM-DD it finishes by; omit for open-ended"`
 	Target      *Target         `json:"target,omitempty" jsonschema:"optional number to reach"`
-	Subject     string          `json:"subject,omitempty" jsonschema:"person (default) or agent"`
 	Status      string          `json:"status,omitempty" jsonschema:"active (default), satisfied or abandoned"`
 	Origin      string          `json:"origin,omitempty" jsonschema:"person (default) or agent: who authored it"`
 	DerivedFrom json.RawMessage `json:"derived_from,omitempty" jsonschema:"when an agent promoted a memory candidate: {bank_id, record_id, snapshot}"`
@@ -57,16 +55,15 @@ type UpdateIntentionInput struct {
 }
 type ListIntentionsInput struct {
 	ListInput
-	Subject string `json:"subject,omitempty" jsonschema:"person (default) or agent"`
-	Status  string `json:"status,omitempty" jsonschema:"active (default), satisfied, abandoned or all"`
+	Status string `json:"status,omitempty" jsonschema:"active (default), satisfied, abandoned or all"`
 }
 
-const intentionCols = `id::text,subject,title,kind,notes,ends_on::text,target,status,origin,derived_from,version,deleted_at,created_at,updated_at`
+const intentionCols = `id::text,title,kind,notes,ends_on::text,target,status,origin,derived_from,version,deleted_at,created_at,updated_at`
 
 func scanIntention(row scanner) (Intention, error) {
 	var it Intention
 	var target, derived []byte
-	err := row.Scan(&it.ID, &it.Subject, &it.Title, &it.Kind, &it.Notes, &it.EndsOn, &target, &it.Status, &it.Origin, &derived,
+	err := row.Scan(&it.ID, &it.Title, &it.Kind, &it.Notes, &it.EndsOn, &target, &it.Status, &it.Origin, &derived,
 		&it.Version, &it.DeletedAt, &it.CreatedAt, &it.UpdatedAt)
 	if err != nil {
 		return it, err
@@ -116,14 +113,14 @@ func (u *unit) getIntention(ctx context.Context, key string, forUpdate bool) (In
 }
 
 type intentionValues struct {
-	title, kind, notes, subject, status, origin string
-	endsOn                                      *string
-	target                                      *Target
-	derived                                     json.RawMessage
+	title, kind, notes, status, origin string
+	endsOn                             *string
+	target                             *Target
+	derived                            json.RawMessage
 }
 
 func (d IntentionData) values(creating bool) (intentionValues, error) {
-	v := intentionValues{title: strings.TrimSpace(d.Title), kind: d.Kind, notes: d.Notes, subject: d.Subject,
+	v := intentionValues{title: strings.TrimSpace(d.Title), kind: d.Kind, notes: d.Notes,
 		status: d.Status, origin: d.Origin, endsOn: d.EndsOn, target: d.Target}
 	if v.title == "" || len(v.title) > 200 {
 		return v, invalid("title must be 1-200 characters")
@@ -136,12 +133,6 @@ func (d IntentionData) values(creating bool) (intentionValues, error) {
 	}
 	if !oneOf(v.kind, "achieve", "maintain", "experience") {
 		return v, invalid("kind must be achieve, maintain or experience")
-	}
-	if v.subject == "" {
-		v.subject = "person"
-	}
-	if !oneOf(v.subject, "person", "agent") {
-		return v, invalid("subject must be person or agent")
 	}
 	if v.status == "" {
 		v.status = "active"
@@ -198,8 +189,8 @@ func createIntention(ctx context.Context, u *unit, in CreateIntentionInput) (Int
 	if e != nil {
 		return Intention{}, e
 	}
-	if _, e = u.tx.Exec(ctx, `INSERT INTO life.intentions(id,subject,title,kind,notes,ends_on,target,status,origin,derived_from)
-		VALUES($1,$2,$3,$4,$5,$6::date,$7,$8,$9,$10)`, key, v.subject, v.title, v.kind, v.notes, v.endsOn, v.target, v.status, v.origin, v.derived); e != nil {
+	if _, e = u.tx.Exec(ctx, `INSERT INTO life.intentions(id,title,kind,notes,ends_on,target,status,origin,derived_from)
+		VALUES($1,$2,$3,$4,$5::date,$6,$7,$8,$9)`, key, v.title, v.kind, v.notes, v.endsOn, v.target, v.status, v.origin, v.derived); e != nil {
 		return Intention{}, e
 	}
 	it, e := u.getIntention(ctx, key, false)
@@ -224,9 +215,9 @@ func updateIntention(ctx context.Context, u *unit, in UpdateIntentionInput) (Int
 	if e != nil {
 		return old, e
 	}
-	if _, e = u.tx.Exec(ctx, `UPDATE life.intentions SET subject=$2,title=$3,kind=$4,notes=$5,ends_on=$6::date,target=$7,status=$8,origin=$9,
-		derived_from=$10,version=version+1,updated_at=now() WHERE id=$1`,
-		old.ID, v.subject, v.title, v.kind, v.notes, v.endsOn, v.target, v.status, v.origin, v.derived); e != nil {
+	if _, e = u.tx.Exec(ctx, `UPDATE life.intentions SET title=$2,kind=$3,notes=$4,ends_on=$5::date,target=$6,status=$7,origin=$8,
+		derived_from=$9,version=version+1,updated_at=now() WHERE id=$1`,
+		old.ID, v.title, v.kind, v.notes, v.endsOn, v.target, v.status, v.origin, v.derived); e != nil {
 		return old, e
 	}
 	it, e := u.getIntention(ctx, old.ID, false)
@@ -270,14 +261,7 @@ func listIntentions(ctx context.Context, u *unit, in ListIntentionsInput) (Page[
 	if e != nil {
 		return result, e
 	}
-	subject := in.Subject
-	if subject == "" {
-		subject = "person"
-	}
-	if !oneOf(subject, "person", "agent") {
-		return result, invalid("subject must be person or agent")
-	}
-	where, args := []string{"subject=$1"}, []any{subject}
+	where, args := []string{"TRUE"}, []any{}
 	arg := func(v any) string { args = append(args, v); return "$" + strconv.Itoa(len(args)) }
 	status := in.Status
 	if status == "" {
