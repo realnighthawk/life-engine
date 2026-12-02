@@ -35,7 +35,7 @@ func integrationEnv(t *testing.T) (*engine.Service, *pgxpool.Pool) {
 		t.Fatal(e)
 	}
 	// One person per database, so tests start from an empty one.
-	if _, e = pool.Exec(context.Background(), "TRUNCATE life.requests, life.changes, life.acked_events, life.links, life.activities, life.states, life.decisions, life.commitments, life.intentions, life.tasks, life.events, life.artifacts"); e != nil {
+	if _, e = pool.Exec(context.Background(), "TRUNCATE life.requests, life.changes, life.acked_events, life.links, life.activities, life.states, life.decisions, life.commitments, life.intentions, life.tasks, life.artifacts"); e != nil {
 		t.Fatal(e)
 	}
 	if _, e = pool.Exec(context.Background(), "UPDATE life.settings SET time_zone='UTC',work_start='09:00',work_end='17:00',version=1"); e != nil {
@@ -85,11 +85,9 @@ func TestIntentionLifecycleAndProgressAreDerived(t *testing.T) {
 	t2 := execute[engine.Task](t, s, "tasks_create", map[string]any{"idempotency_key": key(), "title": "Book flights", "at": ts(24 * time.Hour)})
 	link("task", t1.ID)
 	link("task", t2.ID)
-	ev := execute[engine.CalendarEvent](t, s, "calendar_events_create", map[string]any{"idempotency_key": key(), "title": "Flight", "at": ts(72 * time.Hour), "minutes": 150})
-	link("event", ev.ID)
 
 	got := execute[engine.Intention](t, s, "intentions_get", map[string]any{"id": g.ID})
-	if got.Progress.Done != 0 || got.Progress.Total != 2 { // the event is not counted: it happens, it is not done
+	if got.Progress.Done != 0 || got.Progress.Total != 2 {
 		t.Fatalf("progress: %+v", got.Progress)
 	}
 	execute[engine.Task](t, s, "tasks_complete", map[string]any{"idempotency_key": key(), "id": t1.ID, "expected_version": 1})
@@ -110,8 +108,8 @@ func TestIntentionLifecycleAndProgressAreDerived(t *testing.T) {
 func TestTaskLifecycle(t *testing.T) {
 	s := integrationService(t)
 	due := ts(2 * time.Hour)
-	task := execute[engine.Task](t, s, "tasks_create", map[string]any{"idempotency_key": key(), "title": "  Pay rent ", "at": due, "time_zone": "Europe/London", "alert_before_minutes": 15})
-	if task.Title != "Pay rent" || task.Version != 1 || task.At.Location() != time.UTC || *task.AlertBeforeMinutes != 15 {
+	task := execute[engine.Task](t, s, "tasks_create", map[string]any{"idempotency_key": key(), "title": "  Pay rent ", "at": due})
+	if task.Title != "Pay rent" || task.Version != 1 || task.At.Location() != time.UTC {
 		t.Fatalf("created: %+v", task)
 	}
 	// Retrying a write with the same key replays; a different input under that key conflicts.
@@ -125,32 +123,26 @@ func TestTaskLifecycle(t *testing.T) {
 	errorCode(t, s, "tasks_create", map[string]any{"idempotency_key": k, "title": "Different"}, "conflict")
 	errorCode(t, s, "tasks_create", map[string]any{"title": "no key"}, "invalid_input")
 
-	// Edits are versioned; changing the time clears a snooze.
-	snoozed := execute[engine.Task](t, s, "tasks_snooze", map[string]any{"idempotency_key": key(), "id": task.ID, "expected_version": 1, "until": ts(3 * time.Hour)})
-	if snoozed.SnoozedUntil == nil || snoozed.Version != 2 {
-		t.Fatalf("snoozed: %+v", snoozed)
-	}
-	errorCode(t, s, "tasks_snooze", map[string]any{"idempotency_key": key(), "id": task.ID, "expected_version": 2, "until": ts(-time.Hour)}, "invalid_input")
-	errorCode(t, s, "tasks_snooze", map[string]any{"idempotency_key": key(), "id": a.ID, "expected_version": 1, "until": ts(time.Hour)}, "invalid_input") // no alert to snooze
-	upd := execute[engine.Task](t, s, "tasks_update", map[string]any{"idempotency_key": key(), "id": task.ID, "expected_version": 2, "title": "Pay the rent", "at": due, "alert_before_minutes": 15})
-	if upd.Version != 3 || upd.SnoozedUntil != nil || upd.Title != "Pay the rent" {
+	// Edits are versioned.
+	upd := execute[engine.Task](t, s, "tasks_update", map[string]any{"idempotency_key": key(), "id": task.ID, "expected_version": 1, "title": "Pay the rent", "at": due})
+	if upd.Version != 2 || upd.Title != "Pay the rent" {
 		t.Fatalf("updated: %+v", upd)
 	}
 	errorCode(t, s, "tasks_update", map[string]any{"idempotency_key": key(), "id": task.ID, "expected_version": 1, "title": "x"}, "conflict")
 
 	// A one-off is finished once.
-	done := execute[engine.Task](t, s, "tasks_complete", map[string]any{"idempotency_key": key(), "id": task.ID, "expected_version": 3})
+	done := execute[engine.Task](t, s, "tasks_complete", map[string]any{"idempotency_key": key(), "id": task.ID, "expected_version": 2})
 	if done.DoneAt == nil {
 		t.Fatalf("completed: %+v", done)
 	}
-	errorCode(t, s, "tasks_complete", map[string]any{"idempotency_key": key(), "id": task.ID, "expected_version": 4}, "conflict")
+	errorCode(t, s, "tasks_complete", map[string]any{"idempotency_key": key(), "id": task.ID, "expected_version": 3}, "conflict")
 	// Done can be taken back; reopening what is open is refused.
-	reopened := execute[engine.Task](t, s, "tasks_complete", map[string]any{"idempotency_key": key(), "id": task.ID, "expected_version": 4, "done": false})
-	if reopened.DoneAt != nil || reopened.Version != 5 {
+	reopened := execute[engine.Task](t, s, "tasks_complete", map[string]any{"idempotency_key": key(), "id": task.ID, "expected_version": 3, "done": false})
+	if reopened.DoneAt != nil || reopened.Version != 4 {
 		t.Fatalf("reopened: %+v", reopened)
 	}
-	errorCode(t, s, "tasks_complete", map[string]any{"idempotency_key": key(), "id": task.ID, "expected_version": 5, "done": false}, "conflict")
-	execute[engine.Task](t, s, "tasks_complete", map[string]any{"idempotency_key": key(), "id": task.ID, "expected_version": 5})
+	errorCode(t, s, "tasks_complete", map[string]any{"idempotency_key": key(), "id": task.ID, "expected_version": 4, "done": false}, "conflict")
+	execute[engine.Task](t, s, "tasks_complete", map[string]any{"idempotency_key": key(), "id": task.ID, "expected_version": 4})
 
 	// Lists default to open and exclude deleted; delete and restore round trip.
 	if open := execute[engine.Page[engine.Task]](t, s, "tasks_list", map[string]any{}); open.Total != 1 { // Call mum; Pay rent is done
@@ -167,11 +159,8 @@ func TestTaskLifecycle(t *testing.T) {
 	if got := execute[engine.Page[engine.Task]](t, s, "tasks_list", map[string]any{"search": "mum"}); got.Total != 1 {
 		t.Fatalf("search: %d", got.Total)
 	}
-	// A task and an event are different families: neither can be read through the other.
-	errorCode(t, s, "calendar_events_get", map[string]any{"id": task.ID}, "not_found")
-
 	h := execute[engine.Page[engine.Change]](t, s, "history_list", map[string]any{"entity_type": "task", "id": task.ID})
-	if h.Total != 6 || h.Items[0].Operation != "tasks_complete" {
+	if h.Total != 5 || h.Items[0].Operation != "tasks_complete" {
 		t.Fatalf("history: total %d first %s", h.Total, h.Items[0].Operation)
 	}
 }
@@ -182,15 +171,9 @@ func TestValidation(t *testing.T) {
 		op   string
 		body map[string]any
 	}{
-		"empty title":             {"tasks_create", map[string]any{"idempotency_key": key(), "title": "   "}},
-		"bad zone":                {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "time_zone": "Mars/Base"}},
-		"bad time":                {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "at": "tomorrow"}},
-		"recurrence needs a time": {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "recurrence": map[string]any{"freq": "daily"}}},
-		"alert needs a time":      {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "alert_before_minutes": 5}},
-		"an event needs a time":   {"calendar_events_create", map[string]any{"idempotency_key": key(), "title": "x"}},
-		"unknown property":        {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "color": "red"}},
-		"alert across midnight":   {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "at": "2026-10-12T00:10:00Z", "recurrence": map[string]any{"freq": "daily"}, "alert_before_minutes": 30}},
-		"alert on biweekly days":  {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "at": "2026-10-12T09:00:00Z", "recurrence": map[string]any{"freq": "weekly", "interval": 2, "weekdays": []int{1, 3}}, "alert_before_minutes": 0}},
+		"empty title":      {"tasks_create", map[string]any{"idempotency_key": key(), "title": "   "}},
+		"bad time":         {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "at": "tomorrow"}},
+		"unknown property": {"tasks_create", map[string]any{"idempotency_key": key(), "title": "x", "color": "red"}},
 	} {
 		raw, _ := json.Marshal(c.body)
 		if _, e := s.Execute(context.Background(), c.op, raw); e == nil || engine.PublicError(e).Code != "invalid_input" {

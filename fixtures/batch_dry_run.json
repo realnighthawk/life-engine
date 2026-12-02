@@ -4,7 +4,7 @@
     {
       "operation": "intentions_create",
       "result": {
-        "id": "7c06bfb6-fc70-4dd8-8dc5-7c6b2a0d4fe2",
+        "id": "ce4f2a3c-b79c-4f2e-9fb7-c4f66682c42a",
         "title": "Dinner party",
         "kind": "achieve",
         "notes": "",
@@ -18,8 +18,8 @@
         },
         "version": 1,
         "deleted_at": null,
-        "created_at": "2026-12-02T04:42:30.860793Z",
-        "updated_at": "2026-12-02T04:42:30.860793Z"
+        "created_at": "2026-12-02T04:58:35.195972Z",
+        "updated_at": "2026-12-02T04:58:35.195972Z"
       }
     }
   ]

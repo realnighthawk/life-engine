@@ -3,7 +3,6 @@ package engine
 import (
 	"context"
 	"encoding/json"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -18,7 +17,7 @@ type FeedAction struct {
 	Label string `json:"label"`
 }
 type FeedLink struct {
-	Entity string `json:"entity" jsonschema:"commitment, decision, task or event"`
+	Entity string `json:"entity" jsonschema:"commitment, decision or task"`
 	ID     string `json:"id"`
 }
 type FeedItem struct {
@@ -53,9 +52,7 @@ func feedGet(ctx context.Context, u *unit, _ struct{}) (Feed, error) {
 		out.Items = append(out.Items, FeedItem{ID: "decision:" + d.ID, Type: "need", Importance: 2, Title: d.Question, Deadline: d.ExpiresAt, Since: d.CreatedAt,
 			Actions: []FeedAction{{ID: "open", Label: "Decide"}}, Link: &FeedLink{Entity: "decision", ID: d.ID}})
 	}
-	overdue := map[string]bool{}
 	for _, t := range att.Tasks {
-		overdue[t.ID] = true
 		importance := 2
 		if t.IsPriority {
 			importance = 3
@@ -63,26 +60,6 @@ func feedGet(ctx context.Context, u *unit, _ struct{}) (Feed, error) {
 		at := t.At
 		out.Items = append(out.Items, FeedItem{ID: "task:" + t.ID, Type: "need", Importance: importance, Title: t.Title, Detail: t.Notes, Deadline: at, Since: t.CreatedAt,
 			Actions: []FeedAction{{ID: "done", Label: "Done"}}, Link: &FeedLink{Entity: "task", ID: t.ID}})
-	}
-	day, e := dayView(ctx, u, DayInput{})
-	if e != nil {
-		return out, e
-	}
-	for _, en := range day.Entries {
-		at := en.At
-		switch {
-		case en.Task != nil && overdue[en.Task.ID]:
-			continue
-		case en.Task != nil && en.State == "done":
-			out.Items = append(out.Items, FeedItem{ID: "day:" + en.Task.ID + ":" + strconv.FormatInt(at.Unix(), 10), Type: "done", Importance: 1, Title: en.Task.Title, Detail: en.Task.Notes,
-				Since: en.Task.CreatedAt, At: &at, Actions: []FeedAction{}, Link: &FeedLink{Entity: "task", ID: en.Task.ID}})
-		case en.Task != nil:
-			out.Items = append(out.Items, FeedItem{ID: "day:" + en.Task.ID + ":" + strconv.FormatInt(at.Unix(), 10), Type: "soon", Importance: 1, Title: en.Task.Title, Detail: en.Task.Notes,
-				Since: en.Task.CreatedAt, At: &at, Actions: []FeedAction{}, Link: &FeedLink{Entity: "task", ID: en.Task.ID}})
-		case en.Event != nil && en.State == "upcoming":
-			out.Items = append(out.Items, FeedItem{ID: "day:" + en.Event.ID + ":" + strconv.FormatInt(at.Unix(), 10), Type: "soon", Importance: 1, Title: en.Event.Title, Detail: en.Event.Notes,
-				Since: en.Event.CreatedAt, At: &at, Actions: []FeedAction{}, Link: &FeedLink{Entity: "event", ID: en.Event.ID}})
-		}
 	}
 	return out, nil
 }

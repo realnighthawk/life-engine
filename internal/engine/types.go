@@ -40,13 +40,13 @@ type Change struct {
 }
 type HistoryInput struct {
 	ListInput
-	EntityType string `json:"entity_type" jsonschema:"intention, task, event, commitment, decision, state, activity or settings"`
+	EntityType string `json:"entity_type" jsonschema:"intention, task, commitment, decision, state, activity or settings"`
 	ID         string `json:"id" jsonschema:"record UUID"`
 }
 
 // Events: the delivery contract mcp-hub drains. See events.go.
 type Link struct {
-	Entity string `json:"entity" jsonschema:"intention, task or event"`
+	Entity string `json:"entity" jsonschema:"intention or task"`
 	ID     string `json:"id"`
 }
 type Notice struct {

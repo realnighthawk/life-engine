@@ -67,8 +67,6 @@ func (u *unit) candidates(ctx context.Context, table, kind, like string) ([]refR
 	switch table {
 	case "tasks":
 		q, args = "SELECT id::text, title FROM life.tasks WHERE id::text LIKE $1 AND deleted_at IS NULL LIMIT 200", []any{like}
-	case "events":
-		q, args = "SELECT id::text, title FROM life.events WHERE id::text LIKE $1 AND deleted_at IS NULL LIMIT 200", []any{like}
 	case "intentions":
 		q, args = "SELECT id::text, title FROM life.intentions WHERE id::text LIKE $1 AND deleted_at IS NULL LIMIT 200", []any{like}
 	case "commitments":

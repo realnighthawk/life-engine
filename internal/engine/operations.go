@@ -4,36 +4,13 @@ import "context"
 
 // Descriptions are written for the agent to choose a tool by outcome, so they say what the person gets, not how it is stored.
 func (s *Service) registerOperations() {
-	register(s, "tasks_create", "Create a task: something that waits for someone to DO it. A time on it is a deadline or a cue (\"call Sam at 5\"), not an appointment. Give it recurrence to make it a routine, and alert_before_minutes to make it a reminder. Link it to an intention with links_set when it serves one. For something that happens at a time whether or not anyone acts, use calendar_events_create.", true, createTask)
+	register(s, "tasks_create", "Create a task: something that waits for someone to DO it. A time on it is a deadline or a cue (\"call Sam at 5\"), not an appointment. Link it to an intention with links_set when it serves one. Events, reminders and routines are the person's calendar, not the engine: they are not tasks.", true, createTask)
 	register(s, "tasks_get", "Read one task.", false, func(c context.Context, u *unit, in GetInput) (Task, error) { return u.getTask(c, in.ID, false) })
 	register(s, "tasks_list", "List tasks: open by default, or done or all; optionally within a time range or matching text. Soonest first, untimed last.", false, listTasks)
-	register(s, "tasks_update", "Replace a task's fields using the version you last read. Changing its time clears any snooze.", true, updateTask)
-	register(s, "tasks_complete", "Mark a task done. A repeating task carries on: only that occurrence is done (name it with at, else the one now due), and the completion is recorded as an activity linked to the task. Pass done false to reopen an occurrence or a one-off task.", true, completeTask)
-	register(s, "tasks_snooze", "Defer a task's alert to a later time without changing the task.", true, snoozeTask)
+	register(s, "tasks_update", "Replace a task's fields using the version you last read.", true, updateTask)
+	register(s, "tasks_complete", "Mark a task done; the completion is recorded as an activity linked to the task. Pass done false to reopen a task that was marked done.", true, completeTask)
 	register(s, "tasks_delete", "Delete a task (it can be restored).", true, func(c context.Context, u *unit, in EditInput) (Task, error) { return lifecycleTask(c, u, in, false) })
 	register(s, "tasks_restore", "Restore a deleted task.", true, func(c context.Context, u *unit, in EditInput) (Task, error) { return lifecycleTask(c, u, in, true) })
-
-	register(s, "calendar_events_create", "Create an event: something that HAPPENS at a time whether or not anyone acts, and the person shows up (a meeting, a flight, a dinner). It has a start time and optionally a length; it is not something to complete. Give alert_before_minutes to be told ahead of it, and recurrence to repeat it. For something to DO, use tasks_create.", true, createEvent)
-	register(s, "calendar_events_get", "Read one event.", false, func(c context.Context, u *unit, in GetInput) (CalendarEvent, error) {
-		return u.getEvent(c, in.ID, false)
-	})
-	register(s, "calendar_events_list", "List events, soonest first; by default upcoming and not cancelled.", false, listEvents)
-	register(s, "calendar_events_update", "Replace an event's fields using the version you last read. Changing its time clears any snooze.", true, updateEvent)
-	register(s, "calendar_events_snooze", "Defer an event's alert to a later time without changing the event.", true, snoozeEvent)
-	register(s, "calendar_events_cancel", "Cancel an event that will not happen. It stays in the record.", true, func(c context.Context, u *unit, in EditInput) (CalendarEvent, error) {
-		return setEventCancelled(c, u, in, true)
-	})
-	register(s, "calendar_events_uncancel", "Bring back a cancelled event.", true, func(c context.Context, u *unit, in EditInput) (CalendarEvent, error) {
-		return setEventCancelled(c, u, in, false)
-	})
-	register(s, "calendar_events_delete", "Delete an event (it can be restored).", true, func(c context.Context, u *unit, in EditInput) (CalendarEvent, error) {
-		return lifecycleEvent(c, u, in, false)
-	})
-	register(s, "calendar_events_restore", "Restore a deleted event.", true, func(c context.Context, u *unit, in EditInput) (CalendarEvent, error) {
-		return lifecycleEvent(c, u, in, true)
-	})
-
-	register(s, "tasks_history", "A repeating task's recent days: for each, whether an occurrence fell and how many were done, the last 7 and 30 days, and the current and best run. A missed day lowers the rate; it never resets the history to zero. Use it to see how a habit is going.", false, tasksHistory)
 
 	register(s, "templates_get", "Read the artifact templates a client can draw: for each, what it is for, the JSON Schema of its params, the data contract its sources must meet, a valid example and which apps draw it. Read it before creating or revising an artifact, and copy the example's shape. Omit id to list all.", false, getTemplates)
 	register(s, "artifacts_create", "Create an artifact: a user-facing screen, given as a template (from templates_get), that template's params, and the sources its data comes from. A document or deck carries authored Markdown, text and links and needs no sources. Optionally give topical tags. The engine checks params against the template's schema and says which path is wrong.", true, createArtifact)
@@ -42,10 +19,7 @@ func (s *Service) registerOperations() {
 	register(s, "artifacts_update", "Revise an artifact using the version last read. Send the full template, params and sources, preserving page, section and block IDs for unchanged content. Omit tags to keep them or send an empty list to clear them.", true, updateArtifact)
 	register(s, "artifacts_delete", "Remove a standalone artifact from the Library using the version last read. Its audit history remains.", true, deleteArtifact)
 
-	register(s, "day_get", "A day's tasks and events, one entry per occurrence, earliest first, followed by the open tasks from earlier days that are still waiting (when the day is today). This is the person's Today screen; there is no stored plan. Defaults to today in the person's time zone.", false, dayView)
-	register(s, "days_get", "The same read as day_get over a date range, oldest first, for a week or month view. At most 42 days.", false, daysView)
-
-	register(s, "batch_apply", "Create a plan's records together, all or nothing: intentions, commitments, states, activities, links, tasks, events and views. Operations run in order, and each new record carries an id you chose so a later operation can refer to it (a link names an intention by that id). Use it for a composed use case such as a trip: the intention, then the tasks, events and links that serve it. Pass an idempotency_key; retrying with it is safe.", true, s.batchApply)
+	register(s, "batch_apply", "Create a plan's records together, all or nothing: intentions, commitments, states, activities, links and tasks. Operations run in order, and each new record carries an id you chose so a later operation can refer to it (a link names an intention by that id). Use it for a composed use case such as a trip: the intention, then the tasks, events and links that serve it. Pass an idempotency_key; retrying with it is safe.", true, s.batchApply)
 	register(s, "batch_undo", "Undo a batch_apply plan as a whole: archives intentions and deletes the other records it created, newest first, in one transaction. Pass the idempotency_key the batch_apply used. Records already removed are skipped.", true, s.batchUndo)
 	registerKeyless(s, "batch_dry_run", "Run a plan exactly as batch_apply would, then undo it, so every rule is checked and nothing is created. Use it on the same operations before batch_apply.", s.batchDryRun)
 

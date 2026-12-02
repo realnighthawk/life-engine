@@ -53,24 +53,18 @@ func TestWriteClientFixtures(t *testing.T) {
 
 	call("settings_get", "settings_get", map[string]any{})
 	goal := call("intention", "intentions_create", map[string]any{"idempotency_key": key(), "title": "Lisbon trip", "ends_on": "2027-06-10", "notes": "take the coolers"})
-	task := call("task", "tasks_create", map[string]any{"idempotency_key": key(), "title": "Book flights", "at": at(23), "minutes": 30, "alert_before_minutes": 15, "is_priority": true})
+	task := call("task", "tasks_create", map[string]any{"idempotency_key": key(), "title": "Book flights", "at": at(23), "minutes": 30, "is_priority": true})
 	call("link", "links_set", map[string]any{"idempotency_key": key(), "from_kind": "task", "from_id": task["id"], "relation": "serves", "to_kind": "intention", "to_id": goal["id"]})
-	repeating := call("task_repeating", "tasks_create", map[string]any{"idempotency_key": key(), "title": "Drink water", "at": at(8), "time_zone": "Europe/London", "recurrence": map[string]any{"freq": "daily"}, "alert_before_minutes": 0})
-	call("event", "calendar_events_create", map[string]any{"idempotency_key": key(), "title": "Standup", "at": at(9), "minutes": 15})
 	call("tasks_page", "tasks_list", map[string]any{})
-	call("events_page", "calendar_events_list", map[string]any{})
 	call("intention_with_progress", "intentions_get", map[string]any{"id": goal["id"]})
 	call("intentions_page", "intentions_list", map[string]any{})
-	call("day", "day_get", map[string]any{})
-	call("task_snoozed", "tasks_snooze", map[string]any{"idempotency_key": key(), "id": task["id"], "expected_version": 1, "until": time.Now().Add(2 * time.Hour).UTC().Format(time.RFC3339)})
-	call("task_done", "tasks_complete", map[string]any{"idempotency_key": key(), "id": task["id"], "expected_version": 2})
+	call("task_done", "tasks_complete", map[string]any{"idempotency_key": key(), "id": task["id"], "expected_version": 1})
 	call("templates", "templates_get", map[string]any{})
 	call("artifact", "artifacts_create", map[string]any{"idempotency_key": key(), "title": "Lisbon plan", "template": "document.v1", "tags": []string{"trip"},
 		"sources": []map[string]any{{"id": "packing", "url": "life-app://packing/list"}},
 		"params": map[string]any{"pages": []map[string]any{{"id": "main", "sections": []map[string]any{{"id": "plan", "title": "Plan", "blocks": []map[string]any{
 			{"id": "notes", "kind": "markdown", "markdown": "## Before we go\n- Book flights"}}}}}}}})
 	call("artifacts_page", "artifacts_list", map[string]any{})
-	call("task_history", "tasks_history", map[string]any{"id": repeating["id"], "days": 14})
 	call("events_pending", "events_pending", map[string]any{})
 	call("history", "history_list", map[string]any{"entity_type": "task", "id": task["id"]})
 	call("batch_dry_run", "batch_dry_run", map[string]any{"operations": []any{map[string]any{"operation": "intentions_create", "input": map[string]any{"title": "Dinner party"}}}})

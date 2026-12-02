@@ -12,37 +12,35 @@ import (
 // generates the action that discharges it, and every status change records an activity, so the history of an obligation
 // survives edits to the commitment itself.
 type Commitment struct {
-	ID                 string          `json:"id"`
-	Title              string          `json:"title"`
-	Notes              string          `json:"notes"`
-	Counterparty       string          `json:"counterparty" jsonschema:"who it is owed to, or an empty string"`
-	Consequence        string          `json:"consequence" jsonschema:"what happens if it is missed, or an empty string"`
-	DueAt              *time.Time      `json:"due_at" jsonschema:"the instant it is due, or null"`
-	DueOn              *string         `json:"due_on" jsonschema:"the local date it is due, or null"`
-	Recurrence         *Recurrence     `json:"recurrence" jsonschema:"how it repeats, or null"`
-	AlertBeforeMinutes *int            `json:"alert_before_minutes" jsonschema:"tell the owner this many minutes before due_at, or null"`
-	TimeZone           string          `json:"time_zone"`
-	Status             string          `json:"status" jsonschema:"open, met, missed, renegotiated or waived"`
-	Origin             string          `json:"origin" jsonschema:"person or agent: who authored it"`
-	DerivedFrom        json.RawMessage `json:"derived_from,omitempty"`
-	Version            int64           `json:"version"`
-	DeletedAt          *time.Time      `json:"deleted_at"`
-	CreatedAt          time.Time       `json:"created_at"`
-	UpdatedAt          time.Time       `json:"updated_at"`
+	ID           string          `json:"id"`
+	Title        string          `json:"title"`
+	Notes        string          `json:"notes"`
+	Counterparty string          `json:"counterparty" jsonschema:"who it is owed to, or an empty string"`
+	Consequence  string          `json:"consequence" jsonschema:"what happens if it is missed, or an empty string"`
+	DueAt        *time.Time      `json:"due_at" jsonschema:"the instant it is due, or null"`
+	DueOn        *string         `json:"due_on" jsonschema:"the local date it is due, or null"`
+	Recurrence   *Recurrence     `json:"recurrence" jsonschema:"how it repeats, or null"`
+	TimeZone     string          `json:"time_zone"`
+	Status       string          `json:"status" jsonschema:"open, met, missed, renegotiated or waived"`
+	Origin       string          `json:"origin" jsonschema:"person or agent: who authored it"`
+	DerivedFrom  json.RawMessage `json:"derived_from,omitempty"`
+	Version      int64           `json:"version"`
+	DeletedAt    *time.Time      `json:"deleted_at"`
+	CreatedAt    time.Time       `json:"created_at"`
+	UpdatedAt    time.Time       `json:"updated_at"`
 }
 
 type CommitmentData struct {
-	Title              string          `json:"title" jsonschema:"1-200 characters"`
-	Notes              string          `json:"notes,omitempty" jsonschema:"short free text, up to 2000 characters"`
-	Counterparty       string          `json:"counterparty,omitempty" jsonschema:"who it is owed to, up to 200 characters"`
-	Consequence        string          `json:"consequence,omitempty" jsonschema:"what happens if it is missed, up to 500 characters"`
-	DueAt              *string         `json:"due_at,omitempty" jsonschema:"RFC 3339 instant it is due; give this or due_on, not both"`
-	DueOn              *string         `json:"due_on,omitempty" jsonschema:"YYYY-MM-DD local date it is due; give this or due_at, not both"`
-	Recurrence         *Recurrence     `json:"recurrence,omitempty" jsonschema:"optional repeat; requires due_at"`
-	AlertBeforeMinutes *int            `json:"alert_before_minutes,omitempty" jsonschema:"tell the owner this many minutes before due_at (0 = at the time), up to 10080"`
-	TimeZone           string          `json:"time_zone,omitempty" jsonschema:"IANA zone the person lives in; default UTC"`
-	Origin             string          `json:"origin,omitempty" jsonschema:"person (default) or agent: who authored it"`
-	DerivedFrom        json.RawMessage `json:"derived_from,omitempty" jsonschema:"when an agent promoted a memory candidate: {bank_id, record_id, snapshot}"`
+	Title        string          `json:"title" jsonschema:"1-200 characters"`
+	Notes        string          `json:"notes,omitempty" jsonschema:"short free text, up to 2000 characters"`
+	Counterparty string          `json:"counterparty,omitempty" jsonschema:"who it is owed to, up to 200 characters"`
+	Consequence  string          `json:"consequence,omitempty" jsonschema:"what happens if it is missed, up to 500 characters"`
+	DueAt        *string         `json:"due_at,omitempty" jsonschema:"RFC 3339 instant it is due; give this or due_on, not both"`
+	DueOn        *string         `json:"due_on,omitempty" jsonschema:"YYYY-MM-DD local date it is due; give this or due_at, not both"`
+	Recurrence   *Recurrence     `json:"recurrence,omitempty" jsonschema:"optional repeat; requires due_at"`
+	TimeZone     string          `json:"time_zone,omitempty" jsonschema:"IANA zone the person lives in; default UTC"`
+	Origin       string          `json:"origin,omitempty" jsonschema:"person (default) or agent: who authored it"`
+	DerivedFrom  json.RawMessage `json:"derived_from,omitempty" jsonschema:"when an agent promoted a memory candidate: {bank_id, record_id, snapshot}"`
 }
 type CreateCommitmentInput struct {
 	Meta
@@ -62,13 +60,13 @@ type ListCommitmentsInput struct {
 	Status string `json:"status,omitempty" jsonschema:"open (default), met, missed, renegotiated, waived or all"`
 }
 
-const commitmentCols = `id::text,title,notes,counterparty,consequence,due_at,due_on::text,recurrence,alert_before_minutes,time_zone,status,origin,derived_from,version,deleted_at,created_at,updated_at`
+const commitmentCols = `id::text,title,notes,counterparty,consequence,due_at,due_on::text,recurrence,time_zone,status,origin,derived_from,version,deleted_at,created_at,updated_at`
 
 func scanCommitment(row scanner) (Commitment, error) {
 	var c Commitment
 	var rec, derived []byte
 	err := row.Scan(&c.ID, &c.Title, &c.Notes, &c.Counterparty, &c.Consequence, &c.DueAt, &c.DueOn, &rec,
-		&c.AlertBeforeMinutes, &c.TimeZone, &c.Status, &c.Origin, &derived, &c.Version, &c.DeletedAt, &c.CreatedAt, &c.UpdatedAt)
+		&c.TimeZone, &c.Status, &c.Origin, &derived, &c.Version, &c.DeletedAt, &c.CreatedAt, &c.UpdatedAt)
 	if err != nil {
 		return c, err
 	}
@@ -107,14 +105,13 @@ type commitmentValues struct {
 	title, notes, counterparty, consequence, tz, origin string
 	dueAt, dueOn                                        *string
 	rec                                                 *Recurrence
-	alert                                               *int
 	derived                                             json.RawMessage
 }
 
 func (d CommitmentData) values() (commitmentValues, error) {
 	v := commitmentValues{title: strings.TrimSpace(d.Title), notes: d.Notes, counterparty: d.Counterparty,
 		consequence: d.Consequence, tz: d.TimeZone, origin: d.Origin, dueAt: d.DueAt, dueOn: d.DueOn,
-		rec: d.Recurrence, alert: d.AlertBeforeMinutes}
+		rec: d.Recurrence}
 	if v.title == "" || len(v.title) > 200 {
 		return v, invalid("title must be 1-200 characters")
 	}
@@ -127,8 +124,8 @@ func (d CommitmentData) values() (commitmentValues, error) {
 	if v.tz == "" {
 		v.tz = "UTC"
 	}
-	loc, e := zone(v.tz)
-	if e != nil {
+	var e error
+	if _, e = zone(v.tz); e != nil {
 		return v, e
 	}
 	if v.origin == "" {
@@ -163,19 +160,6 @@ func (d CommitmentData) values() (commitmentValues, error) {
 		}
 		v.rec = &r
 	}
-	if v.alert != nil {
-		if at == nil {
-			return v, invalid("alert_before_minutes requires due_at")
-		}
-		if *v.alert < 0 || *v.alert > 10080 {
-			return v, invalid("alert_before_minutes must be 0-10080")
-		}
-		if v.rec != nil {
-			if _, e = recurringAlert(*at, *v.alert, *v.rec, loc); e != nil {
-				return v, e
-			}
-		}
-	}
 	derived, e := derivedFrom(d.DerivedFrom)
 	if e != nil {
 		return v, e
@@ -194,9 +178,9 @@ func createCommitment(ctx context.Context, u *unit, in CreateCommitmentInput) (C
 		return Commitment{}, e
 	}
 	if _, e = u.tx.Exec(ctx, `INSERT INTO life.commitments(id,title,notes,counterparty,consequence,due_at,due_on,recurrence,
-		alert_before_minutes,time_zone,status,origin,derived_from)
-		VALUES($1,$2,$3,$4,$5,$6::timestamptz,$7::date,$8,$9,$10,'open',$11,$12)`,
-		key, v.title, v.notes, v.counterparty, v.consequence, v.dueAt, v.dueOn, v.rec, v.alert, v.tz, v.origin, v.derived); e != nil {
+		time_zone,status,origin,derived_from)
+		VALUES($1,$2,$3,$4,$5,$6::timestamptz,$7::date,$8,$9,'open',$10,$11)`,
+		key, v.title, v.notes, v.counterparty, v.consequence, v.dueAt, v.dueOn, v.rec, v.tz, v.origin, v.derived); e != nil {
 		return Commitment{}, e
 	}
 	c, e := u.getCommitment(ctx, key, false)
@@ -222,8 +206,8 @@ func updateCommitment(ctx context.Context, u *unit, in UpdateCommitmentInput) (C
 		return old, e
 	}
 	if _, e = u.tx.Exec(ctx, `UPDATE life.commitments SET title=$2,notes=$3,counterparty=$4,consequence=$5,due_at=$6::timestamptz,
-		due_on=$7::date,recurrence=$8,alert_before_minutes=$9,time_zone=$10,origin=$11,derived_from=$12,version=version+1,updated_at=now()
-		WHERE id=$1`, old.ID, v.title, v.notes, v.counterparty, v.consequence, v.dueAt, v.dueOn, v.rec, v.alert, v.tz, v.origin, v.derived); e != nil {
+		due_on=$7::date,recurrence=$8,time_zone=$9,origin=$10,derived_from=$11,version=version+1,updated_at=now()
+		WHERE id=$1`, old.ID, v.title, v.notes, v.counterparty, v.consequence, v.dueAt, v.dueOn, v.rec, v.tz, v.origin, v.derived); e != nil {
 		return old, e
 	}
 	c, e := u.getCommitment(ctx, old.ID, false)

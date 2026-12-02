@@ -3,7 +3,7 @@ package engine
 import "context"
 
 // historyTables maps an auditable entity type to its table; add an entry with each new entity.
-var historyTables = map[string]string{"intention": "intentions", "task": "tasks", "event": "events", "commitment": "commitments",
+var historyTables = map[string]string{"intention": "intentions", "task": "tasks", "commitment": "commitments",
 	"decision": "decisions", "state": "states", "activity": "activities", "settings": "settings"}
 
 func history(ctx context.Context, u *unit, in HistoryInput) (Page[Change], error) {

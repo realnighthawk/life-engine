@@ -929,13 +929,6 @@
             "items": {
               "additionalProperties": false,
               "properties": {
-                "alert_before_minutes": {
-                  "description": "tell the owner this many minutes before due_at, or null",
-                  "type": [
-                    "null",
-                    "integer"
-                  ]
-                },
                 "consequence": {
                   "description": "what happens if it is missed, or an empty string",
                   "type": "string"
@@ -1040,7 +1033,6 @@
                 "due_at",
                 "due_on",
                 "recurrence",
-                "alert_before_minutes",
                 "time_zone",
                 "status",
                 "origin",
@@ -1188,13 +1180,6 @@
             "items": {
               "additionalProperties": false,
               "properties": {
-                "alert_before_minutes": {
-                  "description": "tell the owner this many minutes before at, or null",
-                  "type": [
-                    "null",
-                    "integer"
-                  ]
-                },
                 "at": {
                   "description": "a deadline or cue, or null for a task with no time",
                   "type": [
@@ -1218,7 +1203,7 @@
                   ]
                 },
                 "done_at": {
-                  "description": "when a one-off task was done; a repeating task is done one occurrence at a time",
+                  "description": "when the task was done, or null",
                   "type": [
                     "null",
                     "string"
@@ -1244,48 +1229,8 @@
                   "description": "person or agent: who authored it",
                   "type": "string"
                 },
-                "recurrence": {
-                  "additionalProperties": false,
-                  "description": "how it repeats, or null for a one-off",
-                  "properties": {
-                    "freq": {
-                      "description": "daily, weekly or monthly",
-                      "type": "string"
-                    },
-                    "interval": {
-                      "description": "repeat every N days/weeks/months, 1-365, default 1",
-                      "type": "integer"
-                    },
-                    "weekdays": {
-                      "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                      "items": {
-                        "type": "integer"
-                      },
-                      "type": [
-                        "null",
-                        "array"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "freq"
-                  ],
-                  "type": [
-                    "null",
-                    "object"
-                  ]
-                },
                 "result": {
-                  "description": "for a done one-off task: the line its owner gave when completing it",
-                  "type": "string"
-                },
-                "snoozed_until": {
-                  "type": [
-                    "null",
-                    "string"
-                  ]
-                },
-                "time_zone": {
+                  "description": "for a done task: the line its owner gave when completing it",
                   "type": "string"
                 },
                 "title": {
@@ -1304,11 +1249,7 @@
                 "notes",
                 "at",
                 "minutes",
-                "time_zone",
-                "recurrence",
-                "alert_before_minutes",
                 "is_priority",
-                "snoozed_until",
                 "done_at",
                 "origin",
                 "version",
@@ -1347,7 +1288,7 @@
                   "description": "that operation's own input; leave out idempotency_key, the batch sets it. Give each new record an id so later operations can refer to it"
                 },
                 "operation": {
-                  "description": "a create operation: intentions_create, commitments_create, states_create, activities_record, links_set, tasks_create or calendar_events_create",
+                  "description": "a create operation: intentions_create, commitments_create, states_create, activities_record, links_set or tasks_create",
                   "type": "string"
                 }
               },
@@ -1419,7 +1360,7 @@
                   "description": "that operation's own input; leave out idempotency_key, the batch sets it. Give each new record an id so later operations can refer to it"
                 },
                 "operation": {
-                  "description": "a create operation: intentions_create, commitments_create, states_create, activities_record, links_set, tasks_create or calendar_events_create",
+                  "description": "a create operation: intentions_create, commitments_create, states_create, activities_record, links_set or tasks_create",
                   "type": "string"
                 }
               },
@@ -1753,1482 +1694,6 @@
         ],
         "type": "object"
       },
-      "calendar_events_cancel_input": {
-        "additionalProperties": false,
-        "properties": {
-          "expected_version": {
-            "description": "the version you last read; a stale version is rejected",
-            "type": "integer"
-          },
-          "id": {
-            "description": "record UUID",
-            "type": "string"
-          },
-          "idempotency_key": {
-            "description": "1-128 characters, unique per intended write; resend the same key to retry safely",
-            "type": "string"
-          }
-        },
-        "required": [
-          "idempotency_key",
-          "id",
-          "expected_version"
-        ],
-        "type": "object"
-      },
-      "calendar_events_cancel_output": {
-        "additionalProperties": false,
-        "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "at": {
-            "description": "when it starts",
-            "type": "string"
-          },
-          "cancelled_at": {
-            "description": "when it was cancelled, or null",
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "created_at": {
-            "type": "string"
-          },
-          "deleted_at": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "derived_from": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "minutes": {
-            "description": "how long it lasts, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "notes": {
-            "type": "string"
-          },
-          "origin": {
-            "description": "person or agent: who authored it",
-            "type": "string"
-          },
-          "recurrence": {
-            "additionalProperties": false,
-            "description": "how it repeats, or null for a one-off",
-            "properties": {
-              "freq": {
-                "description": "daily, weekly or monthly",
-                "type": "string"
-              },
-              "interval": {
-                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                "type": "integer"
-              },
-              "weekdays": {
-                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                "items": {
-                  "type": "integer"
-                },
-                "type": [
-                  "null",
-                  "array"
-                ]
-              }
-            },
-            "required": [
-              "freq"
-            ],
-            "type": [
-              "null",
-              "object"
-            ]
-          },
-          "snoozed_until": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "time_zone": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "updated_at": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "notes",
-          "at",
-          "minutes",
-          "time_zone",
-          "recurrence",
-          "alert_before_minutes",
-          "snoozed_until",
-          "cancelled_at",
-          "origin",
-          "version",
-          "deleted_at",
-          "created_at",
-          "updated_at"
-        ],
-        "type": "object"
-      },
-      "calendar_events_create_input": {
-        "additionalProperties": false,
-        "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before at (0 = at the time), up to 10080; requires at. Omit for no alert",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "at": {
-            "description": "RFC 3339 instant: a task's deadline or cue, an event's start. An event requires it",
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "derived_from": {
-            "description": "when an agent promoted a memory candidate: {bank_id, record_id, snapshot}"
-          },
-          "id": {
-            "description": "optional client-generated UUID so a later operation in the same batch can refer to it",
-            "type": "string"
-          },
-          "idempotency_key": {
-            "description": "1-128 characters, unique per intended write; resend the same key to retry safely",
-            "type": "string"
-          },
-          "minutes": {
-            "description": "how long it takes, 1-1440",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "notes": {
-            "description": "short detail, up to 2000 characters",
-            "type": "string"
-          },
-          "origin": {
-            "description": "person (default) or agent: who authored it",
-            "type": "string"
-          },
-          "recurrence": {
-            "additionalProperties": false,
-            "description": "optional repeat; requires at",
-            "properties": {
-              "freq": {
-                "description": "daily, weekly or monthly",
-                "type": "string"
-              },
-              "interval": {
-                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                "type": "integer"
-              },
-              "weekdays": {
-                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                "items": {
-                  "type": "integer"
-                },
-                "type": [
-                  "null",
-                  "array"
-                ]
-              }
-            },
-            "required": [
-              "freq"
-            ],
-            "type": [
-              "null",
-              "object"
-            ]
-          },
-          "time_zone": {
-            "description": "IANA zone the person lives in; a repeat keeps this zone's wall-clock time. Default UTC",
-            "type": "string"
-          },
-          "title": {
-            "description": "1-200 characters",
-            "type": "string"
-          }
-        },
-        "required": [
-          "idempotency_key",
-          "title"
-        ],
-        "type": "object"
-      },
-      "calendar_events_create_output": {
-        "additionalProperties": false,
-        "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "at": {
-            "description": "when it starts",
-            "type": "string"
-          },
-          "cancelled_at": {
-            "description": "when it was cancelled, or null",
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "created_at": {
-            "type": "string"
-          },
-          "deleted_at": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "derived_from": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "minutes": {
-            "description": "how long it lasts, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "notes": {
-            "type": "string"
-          },
-          "origin": {
-            "description": "person or agent: who authored it",
-            "type": "string"
-          },
-          "recurrence": {
-            "additionalProperties": false,
-            "description": "how it repeats, or null for a one-off",
-            "properties": {
-              "freq": {
-                "description": "daily, weekly or monthly",
-                "type": "string"
-              },
-              "interval": {
-                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                "type": "integer"
-              },
-              "weekdays": {
-                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                "items": {
-                  "type": "integer"
-                },
-                "type": [
-                  "null",
-                  "array"
-                ]
-              }
-            },
-            "required": [
-              "freq"
-            ],
-            "type": [
-              "null",
-              "object"
-            ]
-          },
-          "snoozed_until": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "time_zone": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "updated_at": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "notes",
-          "at",
-          "minutes",
-          "time_zone",
-          "recurrence",
-          "alert_before_minutes",
-          "snoozed_until",
-          "cancelled_at",
-          "origin",
-          "version",
-          "deleted_at",
-          "created_at",
-          "updated_at"
-        ],
-        "type": "object"
-      },
-      "calendar_events_delete_input": {
-        "additionalProperties": false,
-        "properties": {
-          "expected_version": {
-            "description": "the version you last read; a stale version is rejected",
-            "type": "integer"
-          },
-          "id": {
-            "description": "record UUID",
-            "type": "string"
-          },
-          "idempotency_key": {
-            "description": "1-128 characters, unique per intended write; resend the same key to retry safely",
-            "type": "string"
-          }
-        },
-        "required": [
-          "idempotency_key",
-          "id",
-          "expected_version"
-        ],
-        "type": "object"
-      },
-      "calendar_events_delete_output": {
-        "additionalProperties": false,
-        "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "at": {
-            "description": "when it starts",
-            "type": "string"
-          },
-          "cancelled_at": {
-            "description": "when it was cancelled, or null",
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "created_at": {
-            "type": "string"
-          },
-          "deleted_at": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "derived_from": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "minutes": {
-            "description": "how long it lasts, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "notes": {
-            "type": "string"
-          },
-          "origin": {
-            "description": "person or agent: who authored it",
-            "type": "string"
-          },
-          "recurrence": {
-            "additionalProperties": false,
-            "description": "how it repeats, or null for a one-off",
-            "properties": {
-              "freq": {
-                "description": "daily, weekly or monthly",
-                "type": "string"
-              },
-              "interval": {
-                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                "type": "integer"
-              },
-              "weekdays": {
-                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                "items": {
-                  "type": "integer"
-                },
-                "type": [
-                  "null",
-                  "array"
-                ]
-              }
-            },
-            "required": [
-              "freq"
-            ],
-            "type": [
-              "null",
-              "object"
-            ]
-          },
-          "snoozed_until": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "time_zone": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "updated_at": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "notes",
-          "at",
-          "minutes",
-          "time_zone",
-          "recurrence",
-          "alert_before_minutes",
-          "snoozed_until",
-          "cancelled_at",
-          "origin",
-          "version",
-          "deleted_at",
-          "created_at",
-          "updated_at"
-        ],
-        "type": "object"
-      },
-      "calendar_events_get_input": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "description": "record UUID",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "calendar_events_get_output": {
-        "additionalProperties": false,
-        "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "at": {
-            "description": "when it starts",
-            "type": "string"
-          },
-          "cancelled_at": {
-            "description": "when it was cancelled, or null",
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "created_at": {
-            "type": "string"
-          },
-          "deleted_at": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "derived_from": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "minutes": {
-            "description": "how long it lasts, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "notes": {
-            "type": "string"
-          },
-          "origin": {
-            "description": "person or agent: who authored it",
-            "type": "string"
-          },
-          "recurrence": {
-            "additionalProperties": false,
-            "description": "how it repeats, or null for a one-off",
-            "properties": {
-              "freq": {
-                "description": "daily, weekly or monthly",
-                "type": "string"
-              },
-              "interval": {
-                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                "type": "integer"
-              },
-              "weekdays": {
-                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                "items": {
-                  "type": "integer"
-                },
-                "type": [
-                  "null",
-                  "array"
-                ]
-              }
-            },
-            "required": [
-              "freq"
-            ],
-            "type": [
-              "null",
-              "object"
-            ]
-          },
-          "snoozed_until": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "time_zone": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "updated_at": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "notes",
-          "at",
-          "minutes",
-          "time_zone",
-          "recurrence",
-          "alert_before_minutes",
-          "snoozed_until",
-          "cancelled_at",
-          "origin",
-          "version",
-          "deleted_at",
-          "created_at",
-          "updated_at"
-        ],
-        "type": "object"
-      },
-      "calendar_events_list_input": {
-        "additionalProperties": false,
-        "properties": {
-          "after": {
-            "description": "RFC 3339; only events at or after this time",
-            "type": "string"
-          },
-          "before": {
-            "description": "RFC 3339; only events before this time",
-            "type": "string"
-          },
-          "limit": {
-            "description": "1-200, default 50",
-            "type": "integer"
-          },
-          "offset": {
-            "description": "0-1000000, default 0",
-            "type": "integer"
-          },
-          "search": {
-            "description": "literal text to find",
-            "type": "string"
-          },
-          "state": {
-            "description": "active (default), deleted or all",
-            "type": "string"
-          },
-          "status": {
-            "description": "upcoming (default), past, cancelled or all",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "calendar_events_list_output": {
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "alert_before_minutes": {
-                  "description": "tell the owner this many minutes before at, or null",
-                  "type": [
-                    "null",
-                    "integer"
-                  ]
-                },
-                "at": {
-                  "description": "when it starts",
-                  "type": "string"
-                },
-                "cancelled_at": {
-                  "description": "when it was cancelled, or null",
-                  "type": [
-                    "null",
-                    "string"
-                  ]
-                },
-                "created_at": {
-                  "type": "string"
-                },
-                "deleted_at": {
-                  "type": [
-                    "null",
-                    "string"
-                  ]
-                },
-                "derived_from": {
-                  "type": [
-                    "object",
-                    "null"
-                  ]
-                },
-                "id": {
-                  "type": "string"
-                },
-                "minutes": {
-                  "description": "how long it lasts, or null",
-                  "type": [
-                    "null",
-                    "integer"
-                  ]
-                },
-                "notes": {
-                  "type": "string"
-                },
-                "origin": {
-                  "description": "person or agent: who authored it",
-                  "type": "string"
-                },
-                "recurrence": {
-                  "additionalProperties": false,
-                  "description": "how it repeats, or null for a one-off",
-                  "properties": {
-                    "freq": {
-                      "description": "daily, weekly or monthly",
-                      "type": "string"
-                    },
-                    "interval": {
-                      "description": "repeat every N days/weeks/months, 1-365, default 1",
-                      "type": "integer"
-                    },
-                    "weekdays": {
-                      "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                      "items": {
-                        "type": "integer"
-                      },
-                      "type": [
-                        "null",
-                        "array"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "freq"
-                  ],
-                  "type": [
-                    "null",
-                    "object"
-                  ]
-                },
-                "snoozed_until": {
-                  "type": [
-                    "null",
-                    "string"
-                  ]
-                },
-                "time_zone": {
-                  "type": "string"
-                },
-                "title": {
-                  "type": "string"
-                },
-                "updated_at": {
-                  "type": "string"
-                },
-                "version": {
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "id",
-                "title",
-                "notes",
-                "at",
-                "minutes",
-                "time_zone",
-                "recurrence",
-                "alert_before_minutes",
-                "snoozed_until",
-                "cancelled_at",
-                "origin",
-                "version",
-                "deleted_at",
-                "created_at",
-                "updated_at"
-              ],
-              "type": "object"
-            },
-            "type": [
-              "null",
-              "array"
-            ]
-          },
-          "next_offset": {
-            "description": "offset of the next page, or null at the end",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "total": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "items",
-          "total",
-          "next_offset"
-        ],
-        "type": "object"
-      },
-      "calendar_events_restore_input": {
-        "additionalProperties": false,
-        "properties": {
-          "expected_version": {
-            "description": "the version you last read; a stale version is rejected",
-            "type": "integer"
-          },
-          "id": {
-            "description": "record UUID",
-            "type": "string"
-          },
-          "idempotency_key": {
-            "description": "1-128 characters, unique per intended write; resend the same key to retry safely",
-            "type": "string"
-          }
-        },
-        "required": [
-          "idempotency_key",
-          "id",
-          "expected_version"
-        ],
-        "type": "object"
-      },
-      "calendar_events_restore_output": {
-        "additionalProperties": false,
-        "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "at": {
-            "description": "when it starts",
-            "type": "string"
-          },
-          "cancelled_at": {
-            "description": "when it was cancelled, or null",
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "created_at": {
-            "type": "string"
-          },
-          "deleted_at": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "derived_from": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "minutes": {
-            "description": "how long it lasts, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "notes": {
-            "type": "string"
-          },
-          "origin": {
-            "description": "person or agent: who authored it",
-            "type": "string"
-          },
-          "recurrence": {
-            "additionalProperties": false,
-            "description": "how it repeats, or null for a one-off",
-            "properties": {
-              "freq": {
-                "description": "daily, weekly or monthly",
-                "type": "string"
-              },
-              "interval": {
-                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                "type": "integer"
-              },
-              "weekdays": {
-                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                "items": {
-                  "type": "integer"
-                },
-                "type": [
-                  "null",
-                  "array"
-                ]
-              }
-            },
-            "required": [
-              "freq"
-            ],
-            "type": [
-              "null",
-              "object"
-            ]
-          },
-          "snoozed_until": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "time_zone": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "updated_at": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "notes",
-          "at",
-          "minutes",
-          "time_zone",
-          "recurrence",
-          "alert_before_minutes",
-          "snoozed_until",
-          "cancelled_at",
-          "origin",
-          "version",
-          "deleted_at",
-          "created_at",
-          "updated_at"
-        ],
-        "type": "object"
-      },
-      "calendar_events_snooze_input": {
-        "additionalProperties": false,
-        "properties": {
-          "expected_version": {
-            "description": "the version you last read; a stale version is rejected",
-            "type": "integer"
-          },
-          "id": {
-            "description": "record UUID",
-            "type": "string"
-          },
-          "idempotency_key": {
-            "description": "1-128 characters, unique per intended write; resend the same key to retry safely",
-            "type": "string"
-          },
-          "until": {
-            "description": "RFC 3339 instant in the future the alert is deferred to",
-            "type": "string"
-          }
-        },
-        "required": [
-          "idempotency_key",
-          "id",
-          "expected_version",
-          "until"
-        ],
-        "type": "object"
-      },
-      "calendar_events_snooze_output": {
-        "additionalProperties": false,
-        "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "at": {
-            "description": "when it starts",
-            "type": "string"
-          },
-          "cancelled_at": {
-            "description": "when it was cancelled, or null",
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "created_at": {
-            "type": "string"
-          },
-          "deleted_at": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "derived_from": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "minutes": {
-            "description": "how long it lasts, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "notes": {
-            "type": "string"
-          },
-          "origin": {
-            "description": "person or agent: who authored it",
-            "type": "string"
-          },
-          "recurrence": {
-            "additionalProperties": false,
-            "description": "how it repeats, or null for a one-off",
-            "properties": {
-              "freq": {
-                "description": "daily, weekly or monthly",
-                "type": "string"
-              },
-              "interval": {
-                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                "type": "integer"
-              },
-              "weekdays": {
-                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                "items": {
-                  "type": "integer"
-                },
-                "type": [
-                  "null",
-                  "array"
-                ]
-              }
-            },
-            "required": [
-              "freq"
-            ],
-            "type": [
-              "null",
-              "object"
-            ]
-          },
-          "snoozed_until": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "time_zone": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "updated_at": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "notes",
-          "at",
-          "minutes",
-          "time_zone",
-          "recurrence",
-          "alert_before_minutes",
-          "snoozed_until",
-          "cancelled_at",
-          "origin",
-          "version",
-          "deleted_at",
-          "created_at",
-          "updated_at"
-        ],
-        "type": "object"
-      },
-      "calendar_events_uncancel_input": {
-        "additionalProperties": false,
-        "properties": {
-          "expected_version": {
-            "description": "the version you last read; a stale version is rejected",
-            "type": "integer"
-          },
-          "id": {
-            "description": "record UUID",
-            "type": "string"
-          },
-          "idempotency_key": {
-            "description": "1-128 characters, unique per intended write; resend the same key to retry safely",
-            "type": "string"
-          }
-        },
-        "required": [
-          "idempotency_key",
-          "id",
-          "expected_version"
-        ],
-        "type": "object"
-      },
-      "calendar_events_uncancel_output": {
-        "additionalProperties": false,
-        "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "at": {
-            "description": "when it starts",
-            "type": "string"
-          },
-          "cancelled_at": {
-            "description": "when it was cancelled, or null",
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "created_at": {
-            "type": "string"
-          },
-          "deleted_at": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "derived_from": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "minutes": {
-            "description": "how long it lasts, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "notes": {
-            "type": "string"
-          },
-          "origin": {
-            "description": "person or agent: who authored it",
-            "type": "string"
-          },
-          "recurrence": {
-            "additionalProperties": false,
-            "description": "how it repeats, or null for a one-off",
-            "properties": {
-              "freq": {
-                "description": "daily, weekly or monthly",
-                "type": "string"
-              },
-              "interval": {
-                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                "type": "integer"
-              },
-              "weekdays": {
-                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                "items": {
-                  "type": "integer"
-                },
-                "type": [
-                  "null",
-                  "array"
-                ]
-              }
-            },
-            "required": [
-              "freq"
-            ],
-            "type": [
-              "null",
-              "object"
-            ]
-          },
-          "snoozed_until": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "time_zone": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "updated_at": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "notes",
-          "at",
-          "minutes",
-          "time_zone",
-          "recurrence",
-          "alert_before_minutes",
-          "snoozed_until",
-          "cancelled_at",
-          "origin",
-          "version",
-          "deleted_at",
-          "created_at",
-          "updated_at"
-        ],
-        "type": "object"
-      },
-      "calendar_events_update_input": {
-        "additionalProperties": false,
-        "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before at (0 = at the time), up to 10080; requires at. Omit for no alert",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "at": {
-            "description": "RFC 3339 instant: a task's deadline or cue, an event's start. An event requires it",
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "derived_from": {
-            "description": "when an agent promoted a memory candidate: {bank_id, record_id, snapshot}"
-          },
-          "expected_version": {
-            "description": "the version you last read; a stale version is rejected",
-            "type": "integer"
-          },
-          "id": {
-            "description": "record UUID",
-            "type": "string"
-          },
-          "idempotency_key": {
-            "description": "1-128 characters, unique per intended write; resend the same key to retry safely",
-            "type": "string"
-          },
-          "minutes": {
-            "description": "how long it takes, 1-1440",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "notes": {
-            "description": "short detail, up to 2000 characters",
-            "type": "string"
-          },
-          "origin": {
-            "description": "person (default) or agent: who authored it",
-            "type": "string"
-          },
-          "recurrence": {
-            "additionalProperties": false,
-            "description": "optional repeat; requires at",
-            "properties": {
-              "freq": {
-                "description": "daily, weekly or monthly",
-                "type": "string"
-              },
-              "interval": {
-                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                "type": "integer"
-              },
-              "weekdays": {
-                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                "items": {
-                  "type": "integer"
-                },
-                "type": [
-                  "null",
-                  "array"
-                ]
-              }
-            },
-            "required": [
-              "freq"
-            ],
-            "type": [
-              "null",
-              "object"
-            ]
-          },
-          "time_zone": {
-            "description": "IANA zone the person lives in; a repeat keeps this zone's wall-clock time. Default UTC",
-            "type": "string"
-          },
-          "title": {
-            "description": "1-200 characters",
-            "type": "string"
-          }
-        },
-        "required": [
-          "idempotency_key",
-          "id",
-          "expected_version",
-          "title"
-        ],
-        "type": "object"
-      },
-      "calendar_events_update_output": {
-        "additionalProperties": false,
-        "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "at": {
-            "description": "when it starts",
-            "type": "string"
-          },
-          "cancelled_at": {
-            "description": "when it was cancelled, or null",
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "created_at": {
-            "type": "string"
-          },
-          "deleted_at": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "derived_from": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "minutes": {
-            "description": "how long it lasts, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "notes": {
-            "type": "string"
-          },
-          "origin": {
-            "description": "person or agent: who authored it",
-            "type": "string"
-          },
-          "recurrence": {
-            "additionalProperties": false,
-            "description": "how it repeats, or null for a one-off",
-            "properties": {
-              "freq": {
-                "description": "daily, weekly or monthly",
-                "type": "string"
-              },
-              "interval": {
-                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                "type": "integer"
-              },
-              "weekdays": {
-                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                "items": {
-                  "type": "integer"
-                },
-                "type": [
-                  "null",
-                  "array"
-                ]
-              }
-            },
-            "required": [
-              "freq"
-            ],
-            "type": [
-              "null",
-              "object"
-            ]
-          },
-          "snoozed_until": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "time_zone": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "updated_at": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "notes",
-          "at",
-          "minutes",
-          "time_zone",
-          "recurrence",
-          "alert_before_minutes",
-          "snoozed_until",
-          "cancelled_at",
-          "origin",
-          "version",
-          "deleted_at",
-          "created_at",
-          "updated_at"
-        ],
-        "type": "object"
-      },
       "commitments_complete_input": {
         "additionalProperties": false,
         "properties": {
@@ -3259,13 +1724,6 @@
       "commitments_complete_output": {
         "additionalProperties": false,
         "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before due_at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
           "consequence": {
             "description": "what happens if it is missed, or an empty string",
             "type": "string"
@@ -3370,7 +1828,6 @@
           "due_at",
           "due_on",
           "recurrence",
-          "alert_before_minutes",
           "time_zone",
           "status",
           "origin",
@@ -3384,13 +1841,6 @@
       "commitments_create_input": {
         "additionalProperties": false,
         "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before due_at (0 = at the time), up to 10080",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
           "consequence": {
             "description": "what happens if it is missed, up to 500 characters",
             "type": "string"
@@ -3481,13 +1931,6 @@
       "commitments_create_output": {
         "additionalProperties": false,
         "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before due_at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
           "consequence": {
             "description": "what happens if it is missed, or an empty string",
             "type": "string"
@@ -3592,7 +2035,6 @@
           "due_at",
           "due_on",
           "recurrence",
-          "alert_before_minutes",
           "time_zone",
           "status",
           "origin",
@@ -3629,13 +2071,6 @@
       "commitments_delete_output": {
         "additionalProperties": false,
         "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before due_at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
           "consequence": {
             "description": "what happens if it is missed, or an empty string",
             "type": "string"
@@ -3740,7 +2175,6 @@
           "due_at",
           "due_on",
           "recurrence",
-          "alert_before_minutes",
           "time_zone",
           "status",
           "origin",
@@ -3767,13 +2201,6 @@
       "commitments_get_output": {
         "additionalProperties": false,
         "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before due_at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
           "consequence": {
             "description": "what happens if it is missed, or an empty string",
             "type": "string"
@@ -3878,7 +2305,6 @@
           "due_at",
           "due_on",
           "recurrence",
-          "alert_before_minutes",
           "time_zone",
           "status",
           "origin",
@@ -3922,13 +2348,6 @@
             "items": {
               "additionalProperties": false,
               "properties": {
-                "alert_before_minutes": {
-                  "description": "tell the owner this many minutes before due_at, or null",
-                  "type": [
-                    "null",
-                    "integer"
-                  ]
-                },
                 "consequence": {
                   "description": "what happens if it is missed, or an empty string",
                   "type": "string"
@@ -4033,7 +2452,6 @@
                 "due_at",
                 "due_on",
                 "recurrence",
-                "alert_before_minutes",
                 "time_zone",
                 "status",
                 "origin",
@@ -4097,13 +2515,6 @@
       "commitments_miss_output": {
         "additionalProperties": false,
         "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before due_at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
           "consequence": {
             "description": "what happens if it is missed, or an empty string",
             "type": "string"
@@ -4208,7 +2619,6 @@
           "due_at",
           "due_on",
           "recurrence",
-          "alert_before_minutes",
           "time_zone",
           "status",
           "origin",
@@ -4249,13 +2659,6 @@
       "commitments_renegotiate_output": {
         "additionalProperties": false,
         "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before due_at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
           "consequence": {
             "description": "what happens if it is missed, or an empty string",
             "type": "string"
@@ -4360,7 +2763,6 @@
           "due_at",
           "due_on",
           "recurrence",
-          "alert_before_minutes",
           "time_zone",
           "status",
           "origin",
@@ -4397,13 +2799,6 @@
       "commitments_restore_output": {
         "additionalProperties": false,
         "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before due_at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
           "consequence": {
             "description": "what happens if it is missed, or an empty string",
             "type": "string"
@@ -4508,7 +2903,6 @@
           "due_at",
           "due_on",
           "recurrence",
-          "alert_before_minutes",
           "time_zone",
           "status",
           "origin",
@@ -4522,13 +2916,6 @@
       "commitments_update_input": {
         "additionalProperties": false,
         "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before due_at (0 = at the time), up to 10080",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
           "consequence": {
             "description": "what happens if it is missed, up to 500 characters",
             "type": "string"
@@ -4625,13 +3012,6 @@
       "commitments_update_output": {
         "additionalProperties": false,
         "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before due_at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
           "consequence": {
             "description": "what happens if it is missed, or an empty string",
             "type": "string"
@@ -4736,7 +3116,6 @@
           "due_at",
           "due_on",
           "recurrence",
-          "alert_before_minutes",
           "time_zone",
           "status",
           "origin",
@@ -4777,13 +3156,6 @@
       "commitments_waive_output": {
         "additionalProperties": false,
         "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before due_at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
           "consequence": {
             "description": "what happens if it is missed, or an empty string",
             "type": "string"
@@ -4888,7 +3260,6 @@
           "due_at",
           "due_on",
           "recurrence",
-          "alert_before_minutes",
           "time_zone",
           "status",
           "origin",
@@ -4896,660 +3267,6 @@
           "deleted_at",
           "created_at",
           "updated_at"
-        ],
-        "type": "object"
-      },
-      "day_get_input": {
-        "additionalProperties": false,
-        "properties": {
-          "day": {
-            "description": "local date YYYY-MM-DD in the person's time zone; default today",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "day_get_output": {
-        "additionalProperties": false,
-        "properties": {
-          "day": {
-            "type": "string"
-          },
-          "entries": {
-            "description": "tasks and events timed on this day, earliest first, then the overdue ones",
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "at": {
-                  "description": "when this occurrence falls",
-                  "type": "string"
-                },
-                "event": {
-                  "additionalProperties": false,
-                  "description": "set for an event entry",
-                  "properties": {
-                    "alert_before_minutes": {
-                      "description": "tell the owner this many minutes before at, or null",
-                      "type": [
-                        "null",
-                        "integer"
-                      ]
-                    },
-                    "at": {
-                      "description": "when it starts",
-                      "type": "string"
-                    },
-                    "cancelled_at": {
-                      "description": "when it was cancelled, or null",
-                      "type": [
-                        "null",
-                        "string"
-                      ]
-                    },
-                    "created_at": {
-                      "type": "string"
-                    },
-                    "deleted_at": {
-                      "type": [
-                        "null",
-                        "string"
-                      ]
-                    },
-                    "derived_from": {
-                      "type": [
-                        "object",
-                        "null"
-                      ]
-                    },
-                    "id": {
-                      "type": "string"
-                    },
-                    "minutes": {
-                      "description": "how long it lasts, or null",
-                      "type": [
-                        "null",
-                        "integer"
-                      ]
-                    },
-                    "notes": {
-                      "type": "string"
-                    },
-                    "origin": {
-                      "description": "person or agent: who authored it",
-                      "type": "string"
-                    },
-                    "recurrence": {
-                      "additionalProperties": false,
-                      "description": "how it repeats, or null for a one-off",
-                      "properties": {
-                        "freq": {
-                          "description": "daily, weekly or monthly",
-                          "type": "string"
-                        },
-                        "interval": {
-                          "description": "repeat every N days/weeks/months, 1-365, default 1",
-                          "type": "integer"
-                        },
-                        "weekdays": {
-                          "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                          "items": {
-                            "type": "integer"
-                          },
-                          "type": [
-                            "null",
-                            "array"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "freq"
-                      ],
-                      "type": [
-                        "null",
-                        "object"
-                      ]
-                    },
-                    "snoozed_until": {
-                      "type": [
-                        "null",
-                        "string"
-                      ]
-                    },
-                    "time_zone": {
-                      "type": "string"
-                    },
-                    "title": {
-                      "type": "string"
-                    },
-                    "updated_at": {
-                      "type": "string"
-                    },
-                    "version": {
-                      "type": "integer"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "title",
-                    "notes",
-                    "at",
-                    "minutes",
-                    "time_zone",
-                    "recurrence",
-                    "alert_before_minutes",
-                    "snoozed_until",
-                    "cancelled_at",
-                    "origin",
-                    "version",
-                    "deleted_at",
-                    "created_at",
-                    "updated_at"
-                  ],
-                  "type": [
-                    "null",
-                    "object"
-                  ]
-                },
-                "overdue": {
-                  "type": "boolean"
-                },
-                "state": {
-                  "description": "tasks: open or done. Events: upcoming or past",
-                  "type": "string"
-                },
-                "task": {
-                  "additionalProperties": false,
-                  "description": "set for a task entry",
-                  "properties": {
-                    "alert_before_minutes": {
-                      "description": "tell the owner this many minutes before at, or null",
-                      "type": [
-                        "null",
-                        "integer"
-                      ]
-                    },
-                    "at": {
-                      "description": "a deadline or cue, or null for a task with no time",
-                      "type": [
-                        "null",
-                        "string"
-                      ]
-                    },
-                    "created_at": {
-                      "type": "string"
-                    },
-                    "deleted_at": {
-                      "type": [
-                        "null",
-                        "string"
-                      ]
-                    },
-                    "derived_from": {
-                      "type": [
-                        "object",
-                        "null"
-                      ]
-                    },
-                    "done_at": {
-                      "description": "when a one-off task was done; a repeating task is done one occurrence at a time",
-                      "type": [
-                        "null",
-                        "string"
-                      ]
-                    },
-                    "id": {
-                      "type": "string"
-                    },
-                    "is_priority": {
-                      "type": "boolean"
-                    },
-                    "minutes": {
-                      "description": "how long it takes, or null",
-                      "type": [
-                        "null",
-                        "integer"
-                      ]
-                    },
-                    "notes": {
-                      "type": "string"
-                    },
-                    "origin": {
-                      "description": "person or agent: who authored it",
-                      "type": "string"
-                    },
-                    "recurrence": {
-                      "additionalProperties": false,
-                      "description": "how it repeats, or null for a one-off",
-                      "properties": {
-                        "freq": {
-                          "description": "daily, weekly or monthly",
-                          "type": "string"
-                        },
-                        "interval": {
-                          "description": "repeat every N days/weeks/months, 1-365, default 1",
-                          "type": "integer"
-                        },
-                        "weekdays": {
-                          "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                          "items": {
-                            "type": "integer"
-                          },
-                          "type": [
-                            "null",
-                            "array"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "freq"
-                      ],
-                      "type": [
-                        "null",
-                        "object"
-                      ]
-                    },
-                    "result": {
-                      "description": "for a done one-off task: the line its owner gave when completing it",
-                      "type": "string"
-                    },
-                    "snoozed_until": {
-                      "type": [
-                        "null",
-                        "string"
-                      ]
-                    },
-                    "time_zone": {
-                      "type": "string"
-                    },
-                    "title": {
-                      "type": "string"
-                    },
-                    "updated_at": {
-                      "type": "string"
-                    },
-                    "version": {
-                      "type": "integer"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "title",
-                    "notes",
-                    "at",
-                    "minutes",
-                    "time_zone",
-                    "recurrence",
-                    "alert_before_minutes",
-                    "is_priority",
-                    "snoozed_until",
-                    "done_at",
-                    "origin",
-                    "version",
-                    "deleted_at",
-                    "created_at",
-                    "updated_at"
-                  ],
-                  "type": [
-                    "null",
-                    "object"
-                  ]
-                }
-              },
-              "required": [
-                "at",
-                "state",
-                "overdue"
-              ],
-              "type": "object"
-            },
-            "type": [
-              "null",
-              "array"
-            ]
-          }
-        },
-        "required": [
-          "day",
-          "entries"
-        ],
-        "type": "object"
-      },
-      "days_get_input": {
-        "additionalProperties": false,
-        "properties": {
-          "from": {
-            "description": "first local date YYYY-MM-DD",
-            "type": "string"
-          },
-          "to": {
-            "description": "last local date YYYY-MM-DD; at most 42 days after from",
-            "type": "string"
-          }
-        },
-        "required": [
-          "from",
-          "to"
-        ],
-        "type": "object"
-      },
-      "days_get_output": {
-        "additionalProperties": false,
-        "properties": {
-          "days": {
-            "description": "oldest first",
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "day": {
-                  "type": "string"
-                },
-                "entries": {
-                  "description": "tasks and events timed on this day, earliest first, then the overdue ones",
-                  "items": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "at": {
-                        "description": "when this occurrence falls",
-                        "type": "string"
-                      },
-                      "event": {
-                        "additionalProperties": false,
-                        "description": "set for an event entry",
-                        "properties": {
-                          "alert_before_minutes": {
-                            "description": "tell the owner this many minutes before at, or null",
-                            "type": [
-                              "null",
-                              "integer"
-                            ]
-                          },
-                          "at": {
-                            "description": "when it starts",
-                            "type": "string"
-                          },
-                          "cancelled_at": {
-                            "description": "when it was cancelled, or null",
-                            "type": [
-                              "null",
-                              "string"
-                            ]
-                          },
-                          "created_at": {
-                            "type": "string"
-                          },
-                          "deleted_at": {
-                            "type": [
-                              "null",
-                              "string"
-                            ]
-                          },
-                          "derived_from": {
-                            "type": [
-                              "object",
-                              "null"
-                            ]
-                          },
-                          "id": {
-                            "type": "string"
-                          },
-                          "minutes": {
-                            "description": "how long it lasts, or null",
-                            "type": [
-                              "null",
-                              "integer"
-                            ]
-                          },
-                          "notes": {
-                            "type": "string"
-                          },
-                          "origin": {
-                            "description": "person or agent: who authored it",
-                            "type": "string"
-                          },
-                          "recurrence": {
-                            "additionalProperties": false,
-                            "description": "how it repeats, or null for a one-off",
-                            "properties": {
-                              "freq": {
-                                "description": "daily, weekly or monthly",
-                                "type": "string"
-                              },
-                              "interval": {
-                                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                                "type": "integer"
-                              },
-                              "weekdays": {
-                                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                                "items": {
-                                  "type": "integer"
-                                },
-                                "type": [
-                                  "null",
-                                  "array"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "freq"
-                            ],
-                            "type": [
-                              "null",
-                              "object"
-                            ]
-                          },
-                          "snoozed_until": {
-                            "type": [
-                              "null",
-                              "string"
-                            ]
-                          },
-                          "time_zone": {
-                            "type": "string"
-                          },
-                          "title": {
-                            "type": "string"
-                          },
-                          "updated_at": {
-                            "type": "string"
-                          },
-                          "version": {
-                            "type": "integer"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "title",
-                          "notes",
-                          "at",
-                          "minutes",
-                          "time_zone",
-                          "recurrence",
-                          "alert_before_minutes",
-                          "snoozed_until",
-                          "cancelled_at",
-                          "origin",
-                          "version",
-                          "deleted_at",
-                          "created_at",
-                          "updated_at"
-                        ],
-                        "type": [
-                          "null",
-                          "object"
-                        ]
-                      },
-                      "overdue": {
-                        "type": "boolean"
-                      },
-                      "state": {
-                        "description": "tasks: open or done. Events: upcoming or past",
-                        "type": "string"
-                      },
-                      "task": {
-                        "additionalProperties": false,
-                        "description": "set for a task entry",
-                        "properties": {
-                          "alert_before_minutes": {
-                            "description": "tell the owner this many minutes before at, or null",
-                            "type": [
-                              "null",
-                              "integer"
-                            ]
-                          },
-                          "at": {
-                            "description": "a deadline or cue, or null for a task with no time",
-                            "type": [
-                              "null",
-                              "string"
-                            ]
-                          },
-                          "created_at": {
-                            "type": "string"
-                          },
-                          "deleted_at": {
-                            "type": [
-                              "null",
-                              "string"
-                            ]
-                          },
-                          "derived_from": {
-                            "type": [
-                              "object",
-                              "null"
-                            ]
-                          },
-                          "done_at": {
-                            "description": "when a one-off task was done; a repeating task is done one occurrence at a time",
-                            "type": [
-                              "null",
-                              "string"
-                            ]
-                          },
-                          "id": {
-                            "type": "string"
-                          },
-                          "is_priority": {
-                            "type": "boolean"
-                          },
-                          "minutes": {
-                            "description": "how long it takes, or null",
-                            "type": [
-                              "null",
-                              "integer"
-                            ]
-                          },
-                          "notes": {
-                            "type": "string"
-                          },
-                          "origin": {
-                            "description": "person or agent: who authored it",
-                            "type": "string"
-                          },
-                          "recurrence": {
-                            "additionalProperties": false,
-                            "description": "how it repeats, or null for a one-off",
-                            "properties": {
-                              "freq": {
-                                "description": "daily, weekly or monthly",
-                                "type": "string"
-                              },
-                              "interval": {
-                                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                                "type": "integer"
-                              },
-                              "weekdays": {
-                                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                                "items": {
-                                  "type": "integer"
-                                },
-                                "type": [
-                                  "null",
-                                  "array"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "freq"
-                            ],
-                            "type": [
-                              "null",
-                              "object"
-                            ]
-                          },
-                          "result": {
-                            "description": "for a done one-off task: the line its owner gave when completing it",
-                            "type": "string"
-                          },
-                          "snoozed_until": {
-                            "type": [
-                              "null",
-                              "string"
-                            ]
-                          },
-                          "time_zone": {
-                            "type": "string"
-                          },
-                          "title": {
-                            "type": "string"
-                          },
-                          "updated_at": {
-                            "type": "string"
-                          },
-                          "version": {
-                            "type": "integer"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "title",
-                          "notes",
-                          "at",
-                          "minutes",
-                          "time_zone",
-                          "recurrence",
-                          "alert_before_minutes",
-                          "is_priority",
-                          "snoozed_until",
-                          "done_at",
-                          "origin",
-                          "version",
-                          "deleted_at",
-                          "created_at",
-                          "updated_at"
-                        ],
-                        "type": [
-                          "null",
-                          "object"
-                        ]
-                      }
-                    },
-                    "required": [
-                      "at",
-                      "state",
-                      "overdue"
-                    ],
-                    "type": "object"
-                  },
-                  "type": [
-                    "null",
-                    "array"
-                  ]
-                }
-              },
-              "required": [
-                "day",
-                "entries"
-              ],
-              "type": "object"
-            },
-            "type": [
-              "null",
-              "array"
-            ]
-          }
-        },
-        "required": [
-          "days"
         ],
         "type": "object"
       },
@@ -6782,7 +4499,7 @@
                       "description": "the record to open; clients map it to a deep link",
                       "properties": {
                         "entity": {
-                          "description": "intention, task or event",
+                          "description": "intention or task",
                           "type": "string"
                         },
                         "id": {
@@ -6936,7 +4653,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "entity": {
-                      "description": "commitment, decision, task or event",
+                      "description": "commitment, decision or task",
                       "type": "string"
                     },
                     "id": {
@@ -6993,7 +4710,7 @@
         "additionalProperties": false,
         "properties": {
           "entity_type": {
-            "description": "intention, task, event, commitment, decision, state, activity or settings",
+            "description": "intention, task, commitment, decision, state, activity or settings",
             "type": "string"
           },
           "id": {
@@ -8144,7 +5861,7 @@
             "type": "string"
           },
           "from_kind": {
-            "description": "intention, commitment, decision, state, activity, task or event",
+            "description": "intention, commitment, decision, state, activity or task",
             "type": "string"
           },
           "idempotency_key": {
@@ -8159,7 +5876,7 @@
             "type": "string"
           },
           "to_kind": {
-            "description": "intention, commitment, decision, state, activity, task or event",
+            "description": "intention, commitment, decision, state, activity or task",
             "type": "string"
           }
         },
@@ -9253,15 +6970,8 @@
             "description": "person (default) or agent: who did it",
             "type": "string"
           },
-          "at": {
-            "description": "RFC 3339 occurrence being done, for a repeating task; default the one now due, else the next",
-            "type": [
-              "null",
-              "string"
-            ]
-          },
           "done": {
-            "description": "default true; false reopens a task that was marked done (the named occurrence, for a repeating one)",
+            "description": "default true; false reopens a task that was marked done",
             "type": [
               "null",
               "boolean"
@@ -9294,13 +7004,6 @@
       "tasks_complete_output": {
         "additionalProperties": false,
         "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
           "at": {
             "description": "a deadline or cue, or null for a task with no time",
             "type": [
@@ -9324,7 +7027,7 @@
             ]
           },
           "done_at": {
-            "description": "when a one-off task was done; a repeating task is done one occurrence at a time",
+            "description": "when the task was done, or null",
             "type": [
               "null",
               "string"
@@ -9350,48 +7053,8 @@
             "description": "person or agent: who authored it",
             "type": "string"
           },
-          "recurrence": {
-            "additionalProperties": false,
-            "description": "how it repeats, or null for a one-off",
-            "properties": {
-              "freq": {
-                "description": "daily, weekly or monthly",
-                "type": "string"
-              },
-              "interval": {
-                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                "type": "integer"
-              },
-              "weekdays": {
-                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                "items": {
-                  "type": "integer"
-                },
-                "type": [
-                  "null",
-                  "array"
-                ]
-              }
-            },
-            "required": [
-              "freq"
-            ],
-            "type": [
-              "null",
-              "object"
-            ]
-          },
           "result": {
-            "description": "for a done one-off task: the line its owner gave when completing it",
-            "type": "string"
-          },
-          "snoozed_until": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "time_zone": {
+            "description": "for a done task: the line its owner gave when completing it",
             "type": "string"
           },
           "title": {
@@ -9410,11 +7073,7 @@
           "notes",
           "at",
           "minutes",
-          "time_zone",
-          "recurrence",
-          "alert_before_minutes",
           "is_priority",
-          "snoozed_until",
           "done_at",
           "origin",
           "version",
@@ -9427,15 +7086,8 @@
       "tasks_create_input": {
         "additionalProperties": false,
         "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before at (0 = at the time), up to 10080; requires at. Omit for no alert",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
           "at": {
-            "description": "RFC 3339 instant: a task's deadline or cue, an event's start. An event requires it",
+            "description": "RFC 3339 instant: a deadline or cue",
             "type": [
               "null",
               "string"
@@ -9470,41 +7122,6 @@
             "description": "person (default) or agent: who authored it",
             "type": "string"
           },
-          "recurrence": {
-            "additionalProperties": false,
-            "description": "optional repeat; requires at",
-            "properties": {
-              "freq": {
-                "description": "daily, weekly or monthly",
-                "type": "string"
-              },
-              "interval": {
-                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                "type": "integer"
-              },
-              "weekdays": {
-                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                "items": {
-                  "type": "integer"
-                },
-                "type": [
-                  "null",
-                  "array"
-                ]
-              }
-            },
-            "required": [
-              "freq"
-            ],
-            "type": [
-              "null",
-              "object"
-            ]
-          },
-          "time_zone": {
-            "description": "IANA zone the person lives in; a repeat keeps this zone's wall-clock time. Default UTC",
-            "type": "string"
-          },
           "title": {
             "description": "1-200 characters",
             "type": "string"
@@ -9519,13 +7136,6 @@
       "tasks_create_output": {
         "additionalProperties": false,
         "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
           "at": {
             "description": "a deadline or cue, or null for a task with no time",
             "type": [
@@ -9549,7 +7159,7 @@
             ]
           },
           "done_at": {
-            "description": "when a one-off task was done; a repeating task is done one occurrence at a time",
+            "description": "when the task was done, or null",
             "type": [
               "null",
               "string"
@@ -9575,48 +7185,8 @@
             "description": "person or agent: who authored it",
             "type": "string"
           },
-          "recurrence": {
-            "additionalProperties": false,
-            "description": "how it repeats, or null for a one-off",
-            "properties": {
-              "freq": {
-                "description": "daily, weekly or monthly",
-                "type": "string"
-              },
-              "interval": {
-                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                "type": "integer"
-              },
-              "weekdays": {
-                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                "items": {
-                  "type": "integer"
-                },
-                "type": [
-                  "null",
-                  "array"
-                ]
-              }
-            },
-            "required": [
-              "freq"
-            ],
-            "type": [
-              "null",
-              "object"
-            ]
-          },
           "result": {
-            "description": "for a done one-off task: the line its owner gave when completing it",
-            "type": "string"
-          },
-          "snoozed_until": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "time_zone": {
+            "description": "for a done task: the line its owner gave when completing it",
             "type": "string"
           },
           "title": {
@@ -9635,11 +7205,7 @@
           "notes",
           "at",
           "minutes",
-          "time_zone",
-          "recurrence",
-          "alert_before_minutes",
           "is_priority",
-          "snoozed_until",
           "done_at",
           "origin",
           "version",
@@ -9675,13 +7241,6 @@
       "tasks_delete_output": {
         "additionalProperties": false,
         "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
           "at": {
             "description": "a deadline or cue, or null for a task with no time",
             "type": [
@@ -9705,7 +7264,7 @@
             ]
           },
           "done_at": {
-            "description": "when a one-off task was done; a repeating task is done one occurrence at a time",
+            "description": "when the task was done, or null",
             "type": [
               "null",
               "string"
@@ -9731,48 +7290,8 @@
             "description": "person or agent: who authored it",
             "type": "string"
           },
-          "recurrence": {
-            "additionalProperties": false,
-            "description": "how it repeats, or null for a one-off",
-            "properties": {
-              "freq": {
-                "description": "daily, weekly or monthly",
-                "type": "string"
-              },
-              "interval": {
-                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                "type": "integer"
-              },
-              "weekdays": {
-                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                "items": {
-                  "type": "integer"
-                },
-                "type": [
-                  "null",
-                  "array"
-                ]
-              }
-            },
-            "required": [
-              "freq"
-            ],
-            "type": [
-              "null",
-              "object"
-            ]
-          },
           "result": {
-            "description": "for a done one-off task: the line its owner gave when completing it",
-            "type": "string"
-          },
-          "snoozed_until": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "time_zone": {
+            "description": "for a done task: the line its owner gave when completing it",
             "type": "string"
           },
           "title": {
@@ -9791,11 +7310,7 @@
           "notes",
           "at",
           "minutes",
-          "time_zone",
-          "recurrence",
-          "alert_before_minutes",
           "is_priority",
-          "snoozed_until",
           "done_at",
           "origin",
           "version",
@@ -9821,13 +7336,6 @@
       "tasks_get_output": {
         "additionalProperties": false,
         "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
           "at": {
             "description": "a deadline or cue, or null for a task with no time",
             "type": [
@@ -9851,7 +7359,7 @@
             ]
           },
           "done_at": {
-            "description": "when a one-off task was done; a repeating task is done one occurrence at a time",
+            "description": "when the task was done, or null",
             "type": [
               "null",
               "string"
@@ -9877,48 +7385,8 @@
             "description": "person or agent: who authored it",
             "type": "string"
           },
-          "recurrence": {
-            "additionalProperties": false,
-            "description": "how it repeats, or null for a one-off",
-            "properties": {
-              "freq": {
-                "description": "daily, weekly or monthly",
-                "type": "string"
-              },
-              "interval": {
-                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                "type": "integer"
-              },
-              "weekdays": {
-                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                "items": {
-                  "type": "integer"
-                },
-                "type": [
-                  "null",
-                  "array"
-                ]
-              }
-            },
-            "required": [
-              "freq"
-            ],
-            "type": [
-              "null",
-              "object"
-            ]
-          },
           "result": {
-            "description": "for a done one-off task: the line its owner gave when completing it",
-            "type": "string"
-          },
-          "snoozed_until": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "time_zone": {
+            "description": "for a done task: the line its owner gave when completing it",
             "type": "string"
           },
           "title": {
@@ -9937,258 +7405,13 @@
           "notes",
           "at",
           "minutes",
-          "time_zone",
-          "recurrence",
-          "alert_before_minutes",
           "is_priority",
-          "snoozed_until",
           "done_at",
           "origin",
           "version",
           "deleted_at",
           "created_at",
           "updated_at"
-        ],
-        "type": "object"
-      },
-      "tasks_history_input": {
-        "additionalProperties": false,
-        "properties": {
-          "days": {
-            "description": "how many recent days, ending today, 1-90, default 30",
-            "type": "integer"
-          },
-          "id": {
-            "description": "UUID of a repeating task",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "tasks_history_output": {
-        "additionalProperties": false,
-        "properties": {
-          "best_streak": {
-            "type": "integer"
-          },
-          "days": {
-            "description": "oldest first, ending today",
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "count": {
-                  "description": "occurrences done",
-                  "type": "integer"
-                },
-                "day": {
-                  "type": "string"
-                },
-                "done": {
-                  "type": "boolean"
-                },
-                "scheduled": {
-                  "description": "an occurrence fell on this day",
-                  "type": "boolean"
-                },
-                "target": {
-                  "description": "occurrences that fell",
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "day",
-                "scheduled",
-                "count",
-                "target",
-                "done"
-              ],
-              "type": "object"
-            },
-            "type": [
-              "null",
-              "array"
-            ]
-          },
-          "last30": {
-            "additionalProperties": false,
-            "properties": {
-              "done": {
-                "type": "integer"
-              },
-              "scheduled": {
-                "type": "integer"
-              }
-            },
-            "required": [
-              "done",
-              "scheduled"
-            ],
-            "type": "object"
-          },
-          "last7": {
-            "additionalProperties": false,
-            "properties": {
-              "done": {
-                "type": "integer"
-              },
-              "scheduled": {
-                "type": "integer"
-              }
-            },
-            "required": [
-              "done",
-              "scheduled"
-            ],
-            "type": "object"
-          },
-          "streak": {
-            "description": "consecutive scheduled days done, ending today (or yesterday if today is still open)",
-            "type": "integer"
-          },
-          "task": {
-            "additionalProperties": false,
-            "properties": {
-              "alert_before_minutes": {
-                "description": "tell the owner this many minutes before at, or null",
-                "type": [
-                  "null",
-                  "integer"
-                ]
-              },
-              "at": {
-                "description": "a deadline or cue, or null for a task with no time",
-                "type": [
-                  "null",
-                  "string"
-                ]
-              },
-              "created_at": {
-                "type": "string"
-              },
-              "deleted_at": {
-                "type": [
-                  "null",
-                  "string"
-                ]
-              },
-              "derived_from": {
-                "type": [
-                  "object",
-                  "null"
-                ]
-              },
-              "done_at": {
-                "description": "when a one-off task was done; a repeating task is done one occurrence at a time",
-                "type": [
-                  "null",
-                  "string"
-                ]
-              },
-              "id": {
-                "type": "string"
-              },
-              "is_priority": {
-                "type": "boolean"
-              },
-              "minutes": {
-                "description": "how long it takes, or null",
-                "type": [
-                  "null",
-                  "integer"
-                ]
-              },
-              "notes": {
-                "type": "string"
-              },
-              "origin": {
-                "description": "person or agent: who authored it",
-                "type": "string"
-              },
-              "recurrence": {
-                "additionalProperties": false,
-                "description": "how it repeats, or null for a one-off",
-                "properties": {
-                  "freq": {
-                    "description": "daily, weekly or monthly",
-                    "type": "string"
-                  },
-                  "interval": {
-                    "description": "repeat every N days/weeks/months, 1-365, default 1",
-                    "type": "integer"
-                  },
-                  "weekdays": {
-                    "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                    "items": {
-                      "type": "integer"
-                    },
-                    "type": [
-                      "null",
-                      "array"
-                    ]
-                  }
-                },
-                "required": [
-                  "freq"
-                ],
-                "type": [
-                  "null",
-                  "object"
-                ]
-              },
-              "result": {
-                "description": "for a done one-off task: the line its owner gave when completing it",
-                "type": "string"
-              },
-              "snoozed_until": {
-                "type": [
-                  "null",
-                  "string"
-                ]
-              },
-              "time_zone": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              },
-              "updated_at": {
-                "type": "string"
-              },
-              "version": {
-                "type": "integer"
-              }
-            },
-            "required": [
-              "id",
-              "title",
-              "notes",
-              "at",
-              "minutes",
-              "time_zone",
-              "recurrence",
-              "alert_before_minutes",
-              "is_priority",
-              "snoozed_until",
-              "done_at",
-              "origin",
-              "version",
-              "deleted_at",
-              "created_at",
-              "updated_at"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "task",
-          "days",
-          "last7",
-          "last30",
-          "streak",
-          "best_streak"
         ],
         "type": "object"
       },
@@ -10233,13 +7456,6 @@
             "items": {
               "additionalProperties": false,
               "properties": {
-                "alert_before_minutes": {
-                  "description": "tell the owner this many minutes before at, or null",
-                  "type": [
-                    "null",
-                    "integer"
-                  ]
-                },
                 "at": {
                   "description": "a deadline or cue, or null for a task with no time",
                   "type": [
@@ -10263,7 +7479,7 @@
                   ]
                 },
                 "done_at": {
-                  "description": "when a one-off task was done; a repeating task is done one occurrence at a time",
+                  "description": "when the task was done, or null",
                   "type": [
                     "null",
                     "string"
@@ -10289,48 +7505,8 @@
                   "description": "person or agent: who authored it",
                   "type": "string"
                 },
-                "recurrence": {
-                  "additionalProperties": false,
-                  "description": "how it repeats, or null for a one-off",
-                  "properties": {
-                    "freq": {
-                      "description": "daily, weekly or monthly",
-                      "type": "string"
-                    },
-                    "interval": {
-                      "description": "repeat every N days/weeks/months, 1-365, default 1",
-                      "type": "integer"
-                    },
-                    "weekdays": {
-                      "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                      "items": {
-                        "type": "integer"
-                      },
-                      "type": [
-                        "null",
-                        "array"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "freq"
-                  ],
-                  "type": [
-                    "null",
-                    "object"
-                  ]
-                },
                 "result": {
-                  "description": "for a done one-off task: the line its owner gave when completing it",
-                  "type": "string"
-                },
-                "snoozed_until": {
-                  "type": [
-                    "null",
-                    "string"
-                  ]
-                },
-                "time_zone": {
+                  "description": "for a done task: the line its owner gave when completing it",
                   "type": "string"
                 },
                 "title": {
@@ -10349,11 +7525,7 @@
                 "notes",
                 "at",
                 "minutes",
-                "time_zone",
-                "recurrence",
-                "alert_before_minutes",
                 "is_priority",
-                "snoozed_until",
                 "done_at",
                 "origin",
                 "version",
@@ -10412,13 +7584,6 @@
       "tasks_restore_output": {
         "additionalProperties": false,
         "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
           "at": {
             "description": "a deadline or cue, or null for a task with no time",
             "type": [
@@ -10442,7 +7607,7 @@
             ]
           },
           "done_at": {
-            "description": "when a one-off task was done; a repeating task is done one occurrence at a time",
+            "description": "when the task was done, or null",
             "type": [
               "null",
               "string"
@@ -10468,48 +7633,8 @@
             "description": "person or agent: who authored it",
             "type": "string"
           },
-          "recurrence": {
-            "additionalProperties": false,
-            "description": "how it repeats, or null for a one-off",
-            "properties": {
-              "freq": {
-                "description": "daily, weekly or monthly",
-                "type": "string"
-              },
-              "interval": {
-                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                "type": "integer"
-              },
-              "weekdays": {
-                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                "items": {
-                  "type": "integer"
-                },
-                "type": [
-                  "null",
-                  "array"
-                ]
-              }
-            },
-            "required": [
-              "freq"
-            ],
-            "type": [
-              "null",
-              "object"
-            ]
-          },
           "result": {
-            "description": "for a done one-off task: the line its owner gave when completing it",
-            "type": "string"
-          },
-          "snoozed_until": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "time_zone": {
+            "description": "for a done task: the line its owner gave when completing it",
             "type": "string"
           },
           "title": {
@@ -10528,172 +7653,7 @@
           "notes",
           "at",
           "minutes",
-          "time_zone",
-          "recurrence",
-          "alert_before_minutes",
           "is_priority",
-          "snoozed_until",
-          "done_at",
-          "origin",
-          "version",
-          "deleted_at",
-          "created_at",
-          "updated_at"
-        ],
-        "type": "object"
-      },
-      "tasks_snooze_input": {
-        "additionalProperties": false,
-        "properties": {
-          "expected_version": {
-            "description": "the version you last read; a stale version is rejected",
-            "type": "integer"
-          },
-          "id": {
-            "description": "record UUID",
-            "type": "string"
-          },
-          "idempotency_key": {
-            "description": "1-128 characters, unique per intended write; resend the same key to retry safely",
-            "type": "string"
-          },
-          "until": {
-            "description": "RFC 3339 instant in the future the alert is deferred to",
-            "type": "string"
-          }
-        },
-        "required": [
-          "idempotency_key",
-          "id",
-          "expected_version",
-          "until"
-        ],
-        "type": "object"
-      },
-      "tasks_snooze_output": {
-        "additionalProperties": false,
-        "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "at": {
-            "description": "a deadline or cue, or null for a task with no time",
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "created_at": {
-            "type": "string"
-          },
-          "deleted_at": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "derived_from": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "done_at": {
-            "description": "when a one-off task was done; a repeating task is done one occurrence at a time",
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "is_priority": {
-            "type": "boolean"
-          },
-          "minutes": {
-            "description": "how long it takes, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "notes": {
-            "type": "string"
-          },
-          "origin": {
-            "description": "person or agent: who authored it",
-            "type": "string"
-          },
-          "recurrence": {
-            "additionalProperties": false,
-            "description": "how it repeats, or null for a one-off",
-            "properties": {
-              "freq": {
-                "description": "daily, weekly or monthly",
-                "type": "string"
-              },
-              "interval": {
-                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                "type": "integer"
-              },
-              "weekdays": {
-                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                "items": {
-                  "type": "integer"
-                },
-                "type": [
-                  "null",
-                  "array"
-                ]
-              }
-            },
-            "required": [
-              "freq"
-            ],
-            "type": [
-              "null",
-              "object"
-            ]
-          },
-          "result": {
-            "description": "for a done one-off task: the line its owner gave when completing it",
-            "type": "string"
-          },
-          "snoozed_until": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "time_zone": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "updated_at": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "notes",
-          "at",
-          "minutes",
-          "time_zone",
-          "recurrence",
-          "alert_before_minutes",
-          "is_priority",
-          "snoozed_until",
           "done_at",
           "origin",
           "version",
@@ -10706,15 +7666,8 @@
       "tasks_update_input": {
         "additionalProperties": false,
         "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before at (0 = at the time), up to 10080; requires at. Omit for no alert",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
           "at": {
-            "description": "RFC 3339 instant: a task's deadline or cue, an event's start. An event requires it",
+            "description": "RFC 3339 instant: a deadline or cue",
             "type": [
               "null",
               "string"
@@ -10753,41 +7706,6 @@
             "description": "person (default) or agent: who authored it",
             "type": "string"
           },
-          "recurrence": {
-            "additionalProperties": false,
-            "description": "optional repeat; requires at",
-            "properties": {
-              "freq": {
-                "description": "daily, weekly or monthly",
-                "type": "string"
-              },
-              "interval": {
-                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                "type": "integer"
-              },
-              "weekdays": {
-                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                "items": {
-                  "type": "integer"
-                },
-                "type": [
-                  "null",
-                  "array"
-                ]
-              }
-            },
-            "required": [
-              "freq"
-            ],
-            "type": [
-              "null",
-              "object"
-            ]
-          },
-          "time_zone": {
-            "description": "IANA zone the person lives in; a repeat keeps this zone's wall-clock time. Default UTC",
-            "type": "string"
-          },
           "title": {
             "description": "1-200 characters",
             "type": "string"
@@ -10804,13 +7722,6 @@
       "tasks_update_output": {
         "additionalProperties": false,
         "properties": {
-          "alert_before_minutes": {
-            "description": "tell the owner this many minutes before at, or null",
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
           "at": {
             "description": "a deadline or cue, or null for a task with no time",
             "type": [
@@ -10834,7 +7745,7 @@
             ]
           },
           "done_at": {
-            "description": "when a one-off task was done; a repeating task is done one occurrence at a time",
+            "description": "when the task was done, or null",
             "type": [
               "null",
               "string"
@@ -10860,48 +7771,8 @@
             "description": "person or agent: who authored it",
             "type": "string"
           },
-          "recurrence": {
-            "additionalProperties": false,
-            "description": "how it repeats, or null for a one-off",
-            "properties": {
-              "freq": {
-                "description": "daily, weekly or monthly",
-                "type": "string"
-              },
-              "interval": {
-                "description": "repeat every N days/weeks/months, 1-365, default 1",
-                "type": "integer"
-              },
-              "weekdays": {
-                "description": "weekly only: days of the week, 0 = Sunday to 6 = Saturday; empty repeats on the due date's weekday",
-                "items": {
-                  "type": "integer"
-                },
-                "type": [
-                  "null",
-                  "array"
-                ]
-              }
-            },
-            "required": [
-              "freq"
-            ],
-            "type": [
-              "null",
-              "object"
-            ]
-          },
           "result": {
-            "description": "for a done one-off task: the line its owner gave when completing it",
-            "type": "string"
-          },
-          "snoozed_until": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "time_zone": {
+            "description": "for a done task: the line its owner gave when completing it",
             "type": "string"
           },
           "title": {
@@ -10920,11 +7791,7 @@
           "notes",
           "at",
           "minutes",
-          "time_zone",
-          "recurrence",
-          "alert_before_minutes",
           "is_priority",
-          "snoozed_until",
           "done_at",
           "origin",
           "version",
@@ -11058,7 +7925,7 @@
     }
   },
   "info": {
-    "description": "A person's intentions, commitments, decisions, states, activities, tasks and events, and the alerts on them. One registry serves HTTP and MCP.",
+    "description": "A person's intentions, commitments, decisions, states, activities and tasks, plus artifacts. One registry serves HTTP and MCP.",
     "title": "Life Engine",
     "version": "0.1.0"
   },
@@ -12116,7 +8983,7 @@
     },
     "/api/v1/operations/batch_apply": {
       "post": {
-        "description": "Create a plan's records together, all or nothing: intentions, commitments, states, activities, links, tasks, events and views. Operations run in order, and each new record carries an id you chose so a later operation can refer to it (a link names an intention by that id). Use it for a composed use case such as a trip: the intention, then the tasks, events and links that serve it. Pass an idempotency_key; retrying with it is safe.",
+        "description": "Create a plan's records together, all or nothing: intentions, commitments, states, activities, links and tasks. Operations run in order, and each new record carries an id you chose so a later operation can refer to it (a link names an intention by that id). Use it for a composed use case such as a trip: the intention, then the tasks, events and links that serve it. Pass an idempotency_key; retrying with it is safe.",
         "operationId": "batch_apply",
         "requestBody": {
           "content": {
@@ -12636,951 +9503,6 @@
           }
         ],
         "x-mcp-tool": "beliefs_review",
-        "x-read-only": false
-      }
-    },
-    "/api/v1/operations/calendar_events_cancel": {
-      "post": {
-        "description": "Cancel an event that will not happen. It stays in the record.",
-        "operationId": "calendar_events_cancel",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/calendar_events_cancel_input"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/calendar_events_cancel_output"
-                }
-              }
-            },
-            "description": "Operation result"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid input"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Authentication required by router"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Record not found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Stale version, conflicting identity, or record in use"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Request body exceeds 1 MiB"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Internal error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Temporarily unavailable; retry with the same request key"
-          }
-        },
-        "security": [
-          {
-            "routerBearer": []
-          }
-        ],
-        "x-mcp-tool": "calendar_events_cancel",
-        "x-read-only": false
-      }
-    },
-    "/api/v1/operations/calendar_events_create": {
-      "post": {
-        "description": "Create an event: something that HAPPENS at a time whether or not anyone acts, and the person shows up (a meeting, a flight, a dinner). It has a start time and optionally a length; it is not something to complete. Give alert_before_minutes to be told ahead of it, and recurrence to repeat it. For something to DO, use tasks_create.",
-        "operationId": "calendar_events_create",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/calendar_events_create_input"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/calendar_events_create_output"
-                }
-              }
-            },
-            "description": "Operation result"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid input"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Authentication required by router"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Record not found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Stale version, conflicting identity, or record in use"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Request body exceeds 1 MiB"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Internal error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Temporarily unavailable; retry with the same request key"
-          }
-        },
-        "security": [
-          {
-            "routerBearer": []
-          }
-        ],
-        "x-mcp-tool": "calendar_events_create",
-        "x-read-only": false
-      }
-    },
-    "/api/v1/operations/calendar_events_delete": {
-      "post": {
-        "description": "Delete an event (it can be restored).",
-        "operationId": "calendar_events_delete",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/calendar_events_delete_input"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/calendar_events_delete_output"
-                }
-              }
-            },
-            "description": "Operation result"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid input"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Authentication required by router"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Record not found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Stale version, conflicting identity, or record in use"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Request body exceeds 1 MiB"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Internal error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Temporarily unavailable; retry with the same request key"
-          }
-        },
-        "security": [
-          {
-            "routerBearer": []
-          }
-        ],
-        "x-mcp-tool": "calendar_events_delete",
-        "x-read-only": false
-      }
-    },
-    "/api/v1/operations/calendar_events_get": {
-      "post": {
-        "description": "Read one event.",
-        "operationId": "calendar_events_get",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/calendar_events_get_input"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/calendar_events_get_output"
-                }
-              }
-            },
-            "description": "Operation result"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid input"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Authentication required by router"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Record not found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Stale version, conflicting identity, or record in use"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Request body exceeds 1 MiB"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Internal error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Temporarily unavailable; retry with the same request key"
-          }
-        },
-        "security": [
-          {
-            "routerBearer": []
-          }
-        ],
-        "x-mcp-tool": "calendar_events_get",
-        "x-read-only": true
-      }
-    },
-    "/api/v1/operations/calendar_events_list": {
-      "post": {
-        "description": "List events, soonest first; by default upcoming and not cancelled.",
-        "operationId": "calendar_events_list",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/calendar_events_list_input"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/calendar_events_list_output"
-                }
-              }
-            },
-            "description": "Operation result"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid input"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Authentication required by router"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Record not found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Stale version, conflicting identity, or record in use"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Request body exceeds 1 MiB"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Internal error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Temporarily unavailable; retry with the same request key"
-          }
-        },
-        "security": [
-          {
-            "routerBearer": []
-          }
-        ],
-        "x-mcp-tool": "calendar_events_list",
-        "x-read-only": true
-      }
-    },
-    "/api/v1/operations/calendar_events_restore": {
-      "post": {
-        "description": "Restore a deleted event.",
-        "operationId": "calendar_events_restore",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/calendar_events_restore_input"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/calendar_events_restore_output"
-                }
-              }
-            },
-            "description": "Operation result"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid input"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Authentication required by router"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Record not found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Stale version, conflicting identity, or record in use"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Request body exceeds 1 MiB"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Internal error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Temporarily unavailable; retry with the same request key"
-          }
-        },
-        "security": [
-          {
-            "routerBearer": []
-          }
-        ],
-        "x-mcp-tool": "calendar_events_restore",
-        "x-read-only": false
-      }
-    },
-    "/api/v1/operations/calendar_events_snooze": {
-      "post": {
-        "description": "Defer an event's alert to a later time without changing the event.",
-        "operationId": "calendar_events_snooze",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/calendar_events_snooze_input"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/calendar_events_snooze_output"
-                }
-              }
-            },
-            "description": "Operation result"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid input"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Authentication required by router"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Record not found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Stale version, conflicting identity, or record in use"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Request body exceeds 1 MiB"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Internal error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Temporarily unavailable; retry with the same request key"
-          }
-        },
-        "security": [
-          {
-            "routerBearer": []
-          }
-        ],
-        "x-mcp-tool": "calendar_events_snooze",
-        "x-read-only": false
-      }
-    },
-    "/api/v1/operations/calendar_events_uncancel": {
-      "post": {
-        "description": "Bring back a cancelled event.",
-        "operationId": "calendar_events_uncancel",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/calendar_events_uncancel_input"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/calendar_events_uncancel_output"
-                }
-              }
-            },
-            "description": "Operation result"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid input"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Authentication required by router"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Record not found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Stale version, conflicting identity, or record in use"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Request body exceeds 1 MiB"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Internal error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Temporarily unavailable; retry with the same request key"
-          }
-        },
-        "security": [
-          {
-            "routerBearer": []
-          }
-        ],
-        "x-mcp-tool": "calendar_events_uncancel",
-        "x-read-only": false
-      }
-    },
-    "/api/v1/operations/calendar_events_update": {
-      "post": {
-        "description": "Replace an event's fields using the version you last read. Changing its time clears any snooze.",
-        "operationId": "calendar_events_update",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/calendar_events_update_input"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/calendar_events_update_output"
-                }
-              }
-            },
-            "description": "Operation result"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid input"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Authentication required by router"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Record not found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Stale version, conflicting identity, or record in use"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Request body exceeds 1 MiB"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Internal error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Temporarily unavailable; retry with the same request key"
-          }
-        },
-        "security": [
-          {
-            "routerBearer": []
-          }
-        ],
-        "x-mcp-tool": "calendar_events_update",
         "x-read-only": false
       }
     },
@@ -14632,216 +10554,6 @@
         ],
         "x-mcp-tool": "commitments_waive",
         "x-read-only": false
-      }
-    },
-    "/api/v1/operations/day_get": {
-      "post": {
-        "description": "A day's tasks and events, one entry per occurrence, earliest first, followed by the open tasks from earlier days that are still waiting (when the day is today). This is the person's Today screen; there is no stored plan. Defaults to today in the person's time zone.",
-        "operationId": "day_get",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/day_get_input"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/day_get_output"
-                }
-              }
-            },
-            "description": "Operation result"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid input"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Authentication required by router"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Record not found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Stale version, conflicting identity, or record in use"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Request body exceeds 1 MiB"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Internal error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Temporarily unavailable; retry with the same request key"
-          }
-        },
-        "security": [
-          {
-            "routerBearer": []
-          }
-        ],
-        "x-mcp-tool": "day_get",
-        "x-read-only": true
-      }
-    },
-    "/api/v1/operations/days_get": {
-      "post": {
-        "description": "The same read as day_get over a date range, oldest first, for a week or month view. At most 42 days.",
-        "operationId": "days_get",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/days_get_input"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/days_get_output"
-                }
-              }
-            },
-            "description": "Operation result"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid input"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Authentication required by router"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Record not found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Stale version, conflicting identity, or record in use"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Request body exceeds 1 MiB"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Internal error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Temporarily unavailable; retry with the same request key"
-          }
-        },
-        "security": [
-          {
-            "routerBearer": []
-          }
-        ],
-        "x-mcp-tool": "days_get",
-        "x-read-only": true
       }
     },
     "/api/v1/operations/decisions_create": {
@@ -17996,7 +13708,7 @@
     },
     "/api/v1/operations/tasks_complete": {
       "post": {
-        "description": "Mark a task done. A repeating task carries on: only that occurrence is done (name it with at, else the one now due), and the completion is recorded as an activity linked to the task. Pass done false to reopen an occurrence or a one-off task.",
+        "description": "Mark a task done; the completion is recorded as an activity linked to the task. Pass done false to reopen a task that was marked done.",
         "operationId": "tasks_complete",
         "requestBody": {
           "content": {
@@ -18101,7 +13813,7 @@
     },
     "/api/v1/operations/tasks_create": {
       "post": {
-        "description": "Create a task: something that waits for someone to DO it. A time on it is a deadline or a cue (\"call Sam at 5\"), not an appointment. Give it recurrence to make it a routine, and alert_before_minutes to make it a reminder. Link it to an intention with links_set when it serves one. For something that happens at a time whether or not anyone acts, use calendar_events_create.",
+        "description": "Create a task: something that waits for someone to DO it. A time on it is a deadline or a cue (\"call Sam at 5\"), not an appointment. Link it to an intention with links_set when it serves one. Events, reminders and routines are the person's calendar, not the engine: they are not tasks.",
         "operationId": "tasks_create",
         "requestBody": {
           "content": {
@@ -18414,111 +14126,6 @@
         "x-read-only": true
       }
     },
-    "/api/v1/operations/tasks_history": {
-      "post": {
-        "description": "A repeating task's recent days: for each, whether an occurrence fell and how many were done, the last 7 and 30 days, and the current and best run. A missed day lowers the rate; it never resets the history to zero. Use it to see how a habit is going.",
-        "operationId": "tasks_history",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/tasks_history_input"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/tasks_history_output"
-                }
-              }
-            },
-            "description": "Operation result"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid input"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Authentication required by router"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Record not found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Stale version, conflicting identity, or record in use"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Request body exceeds 1 MiB"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Internal error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Temporarily unavailable; retry with the same request key"
-          }
-        },
-        "security": [
-          {
-            "routerBearer": []
-          }
-        ],
-        "x-mcp-tool": "tasks_history",
-        "x-read-only": true
-      }
-    },
     "/api/v1/operations/tasks_list": {
       "post": {
         "description": "List tasks: open by default, or done or all; optionally within a time range or matching text. Soonest first, untimed last.",
@@ -18729,114 +14336,9 @@
         "x-read-only": false
       }
     },
-    "/api/v1/operations/tasks_snooze": {
-      "post": {
-        "description": "Defer a task's alert to a later time without changing the task.",
-        "operationId": "tasks_snooze",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/tasks_snooze_input"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/tasks_snooze_output"
-                }
-              }
-            },
-            "description": "Operation result"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid input"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Authentication required by router"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Record not found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Stale version, conflicting identity, or record in use"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Request body exceeds 1 MiB"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Internal error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Temporarily unavailable; retry with the same request key"
-          }
-        },
-        "security": [
-          {
-            "routerBearer": []
-          }
-        ],
-        "x-mcp-tool": "tasks_snooze",
-        "x-read-only": false
-      }
-    },
     "/api/v1/operations/tasks_update": {
       "post": {
-        "description": "Replace a task's fields using the version you last read. Changing its time clears any snooze.",
+        "description": "Replace a task's fields using the version you last read.",
         "operationId": "tasks_update",
         "requestBody": {
           "content": {

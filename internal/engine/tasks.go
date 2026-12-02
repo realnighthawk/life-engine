@@ -8,36 +8,70 @@ import (
 	"time"
 )
 
-// A task waits for someone to do it. A time on it is a deadline or a cue ("call Sam at 5"), not an appointment; repeat
-// makes it a routine and an alert makes it a reminder. A one-off task finishes as a whole; a repeating one finishes one
-// occurrence at a time, and each completion is an activity linked to the task.
+// A task waits for someone to do it. A time on it is a deadline or a cue ("call Sam at 5"), not an appointment. Events,
+// reminders and routines are the person's calendar, not the engine's. A task finishes as a whole, and the completion is an
+// activity linked to it.
 type Task struct {
-	ID                 string          `json:"id"`
-	Title              string          `json:"title"`
-	Notes              string          `json:"notes"`
-	At                 *time.Time      `json:"at" jsonschema:"a deadline or cue, or null for a task with no time"`
-	Minutes            *int            `json:"minutes" jsonschema:"how long it takes, or null"`
-	TimeZone           string          `json:"time_zone"`
-	Recurrence         *Recurrence     `json:"recurrence" jsonschema:"how it repeats, or null for a one-off"`
-	AlertBeforeMinutes *int            `json:"alert_before_minutes" jsonschema:"tell the owner this many minutes before at, or null"`
-	IsPriority         bool            `json:"is_priority"`
-	SnoozedUntil       *time.Time      `json:"snoozed_until"`
-	DoneAt             *time.Time      `json:"done_at" jsonschema:"when a one-off task was done; a repeating task is done one occurrence at a time"`
-	Result             string          `json:"result,omitempty" jsonschema:"for a done one-off task: the line its owner gave when completing it"`
-	Origin             string          `json:"origin" jsonschema:"person or agent: who authored it"`
-	DerivedFrom        json.RawMessage `json:"derived_from,omitempty"`
-	Version            int64           `json:"version"`
-	DeletedAt          *time.Time      `json:"deleted_at"`
-	CreatedAt          time.Time       `json:"created_at"`
-	UpdatedAt          time.Time       `json:"updated_at"`
+	ID          string          `json:"id"`
+	Title       string          `json:"title"`
+	Notes       string          `json:"notes"`
+	At          *time.Time      `json:"at" jsonschema:"a deadline or cue, or null for a task with no time"`
+	Minutes     *int            `json:"minutes" jsonschema:"how long it takes, or null"`
+	IsPriority  bool            `json:"is_priority"`
+	DoneAt      *time.Time      `json:"done_at" jsonschema:"when the task was done, or null"`
+	Result      string          `json:"result,omitempty" jsonschema:"for a done task: the line its owner gave when completing it"`
+	Origin      string          `json:"origin" jsonschema:"person or agent: who authored it"`
+	DerivedFrom json.RawMessage `json:"derived_from,omitempty"`
+	Version     int64           `json:"version"`
+	DeletedAt   *time.Time      `json:"deleted_at"`
+	CreatedAt   time.Time       `json:"created_at"`
+	UpdatedAt   time.Time       `json:"updated_at"`
 }
 
 type TaskData struct {
-	TimingData
-	Title      string `json:"title" jsonschema:"1-200 characters"`
-	Notes      string `json:"notes,omitempty" jsonschema:"short detail, up to 2000 characters"`
-	IsPriority bool   `json:"is_priority,omitempty"`
+	Title       string          `json:"title" jsonschema:"1-200 characters"`
+	Notes       string          `json:"notes,omitempty" jsonschema:"short detail, up to 2000 characters"`
+	At          *string         `json:"at,omitempty" jsonschema:"RFC 3339 instant: a deadline or cue"`
+	Minutes     *int            `json:"minutes,omitempty" jsonschema:"how long it takes, 1-1440"`
+	IsPriority  bool            `json:"is_priority,omitempty"`
+	Origin      string          `json:"origin,omitempty" jsonschema:"person (default) or agent: who authored it"`
+	DerivedFrom json.RawMessage `json:"derived_from,omitempty" jsonschema:"when an agent promoted a memory candidate: {bank_id, record_id, snapshot}"`
 }
+
+// taskValues is a task's checked timing and provenance.
+type taskValues struct {
+	at      *time.Time
+	minutes *int
+	origin  string
+	derived json.RawMessage
+}
+
+func (d TaskData) values() (taskValues, error) {
+	v := taskValues{minutes: d.Minutes, origin: d.Origin}
+	if v.origin == "" {
+		v.origin = "person"
+	}
+	if !oneOf(v.origin, "person", "agent") {
+		return v, invalid("origin must be person or agent")
+	}
+	if v.minutes != nil && (*v.minutes < 1 || *v.minutes > 1440) {
+		return v, invalid("minutes must be 1-1440")
+	}
+	if d.At != nil {
+		t, e := instant("at", *d.At)
+		if e != nil {
+			return v, e
+		}
+		v.at = &t
+	}
+	derived, e := derivedFrom(d.DerivedFrom)
+	if e != nil {
+		return v, e
+	}
+	v.derived = derived
+	return v, nil
+}
+
 type CreateTaskInput struct {
 	Meta
 	ID string `json:"id,omitempty" jsonschema:"optional client-generated UUID so a later operation in the same batch can refer to it"`
@@ -49,14 +83,9 @@ type UpdateTaskInput struct {
 }
 type CompleteTaskInput struct {
 	EditInput
-	At     *string `json:"at,omitempty" jsonschema:"RFC 3339 occurrence being done, for a repeating task; default the one now due, else the next"`
-	Result string  `json:"result,omitempty" jsonschema:"one line on what you found or did, up to 2000 characters"`
-	Actor  string  `json:"actor,omitempty" jsonschema:"person (default) or agent: who did it"`
-	Done   *bool   `json:"done,omitempty" jsonschema:"default true; false reopens a task that was marked done (the named occurrence, for a repeating one)"`
-}
-type SnoozeTaskInput struct {
-	EditInput
-	Until string `json:"until" jsonschema:"RFC 3339 instant in the future the alert is deferred to"`
+	Result string `json:"result,omitempty" jsonschema:"one line on what you found or did, up to 2000 characters"`
+	Actor  string `json:"actor,omitempty" jsonschema:"person (default) or agent: who did it"`
+	Done   *bool  `json:"done,omitempty" jsonschema:"default true; false reopens a task that was marked done"`
 }
 type ListTasksInput struct {
 	ListInput
@@ -65,26 +94,20 @@ type ListTasksInput struct {
 	Before string `json:"before,omitempty" jsonschema:"RFC 3339; only tasks before this time"`
 }
 
-const taskCols = `id::text,title,notes,at,minutes,time_zone,recurrence,alert_before_minutes,is_priority,snoozed_until,done_at,result,origin,derived_from,version,deleted_at,created_at,updated_at`
+const taskCols = `id::text,title,notes,at,minutes,is_priority,done_at,result,origin,derived_from,version,deleted_at,created_at,updated_at`
 
 func scanTask(row scanner) (Task, error) {
 	var t Task
-	var rec, derived []byte
-	err := row.Scan(&t.ID, &t.Title, &t.Notes, &t.At, &t.Minutes, &t.TimeZone, &rec, &t.AlertBeforeMinutes,
-		&t.IsPriority, &t.SnoozedUntil, &t.DoneAt, &t.Result, &t.Origin, &derived, &t.Version, &t.DeletedAt, &t.CreatedAt, &t.UpdatedAt)
+	var derived []byte
+	err := row.Scan(&t.ID, &t.Title, &t.Notes, &t.At, &t.Minutes,
+		&t.IsPriority, &t.DoneAt, &t.Result, &t.Origin, &derived, &t.Version, &t.DeletedAt, &t.CreatedAt, &t.UpdatedAt)
 	if err != nil {
 		return t, err
-	}
-	if len(rec) > 0 {
-		t.Recurrence = new(Recurrence)
-		if err = json.Unmarshal(rec, t.Recurrence); err != nil {
-			return t, err
-		}
 	}
 	if len(derived) > 0 {
 		t.DerivedFrom = json.RawMessage(derived)
 	}
-	for _, p := range []*time.Time{t.At, t.SnoozedUntil, t.DoneAt, t.DeletedAt} {
+	for _, p := range []*time.Time{t.At, t.DoneAt, t.DeletedAt} {
 		utcPtr(p)
 	}
 	t.CreatedAt, t.UpdatedAt = t.CreatedAt.UTC(), t.UpdatedAt.UTC()
@@ -112,7 +135,7 @@ func createTask(ctx context.Context, u *unit, in CreateTaskInput) (Task, error) 
 	if e != nil {
 		return Task{}, e
 	}
-	v, e := in.TimingData.values(false)
+	v, e := in.TaskData.values()
 	if e != nil {
 		return Task{}, e
 	}
@@ -120,10 +143,9 @@ func createTask(ctx context.Context, u *unit, in CreateTaskInput) (Task, error) 
 	if e != nil {
 		return Task{}, e
 	}
-	if _, e = u.tx.Exec(ctx, `INSERT INTO life.tasks(id,title,notes,at,minutes,time_zone,recurrence,alert_before_minutes,
-		is_priority,origin,derived_from)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-		key, title, notes, v.at, v.minutes, v.tz, jsonOrNil(v.rec), v.alert, in.IsPriority, v.origin, v.derived); e != nil {
+	if _, e = u.tx.Exec(ctx, `INSERT INTO life.tasks(id,title,notes,at,minutes,is_priority,origin,derived_from)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
+		key, title, notes, v.at, v.minutes, in.IsPriority, v.origin, v.derived); e != nil {
 		return Task{}, e
 	}
 	t, e := u.getTask(ctx, key, false)
@@ -144,7 +166,7 @@ func updateTask(ctx context.Context, u *unit, in UpdateTaskInput) (Task, error) 
 	if old.DeletedAt != nil {
 		return old, conflict("Restore the task before editing it")
 	}
-	v, e := in.TimingData.values(false)
+	v, e := in.TaskData.values()
 	if e != nil {
 		return old, e
 	}
@@ -152,11 +174,9 @@ func updateTask(ctx context.Context, u *unit, in UpdateTaskInput) (Task, error) 
 	if e != nil {
 		return old, e
 	}
-	// Editing the time starts a fresh occurrence, so a snooze no longer applies.
-	if _, e = u.tx.Exec(ctx, `UPDATE life.tasks SET title=$2,notes=$3,at=$4,minutes=$5,time_zone=$6,recurrence=$7,
-		alert_before_minutes=$8,is_priority=$9,origin=$10,derived_from=$11,snoozed_until=NULL,
+	if _, e = u.tx.Exec(ctx, `UPDATE life.tasks SET title=$2,notes=$3,at=$4,minutes=$5,is_priority=$6,origin=$7,derived_from=$8,
 		version=version+1,updated_at=now() WHERE id=$1`,
-		old.ID, title, notes, v.at, v.minutes, v.tz, jsonOrNil(v.rec), v.alert, in.IsPriority, v.origin, v.derived); e != nil {
+		old.ID, title, notes, v.at, v.minutes, in.IsPriority, v.origin, v.derived); e != nil {
 		return old, e
 	}
 	return u.taskChanged(ctx, old)
@@ -170,8 +190,8 @@ func (u *unit) taskChanged(ctx context.Context, old Task) (Task, error) {
 	return t, u.audit(ctx, "task", t.ID, old, t)
 }
 
-// completeTask finishes a one-off task, or one occurrence of a repeating one. The evidence is an activity linked to the
-// task, so reopening removes that occurrence's evidence rather than editing history in place.
+// completeTask finishes a task. The evidence is an activity linked to the task, so reopening removes it rather than
+// editing history in place.
 func completeTask(ctx context.Context, u *unit, in CompleteTaskInput) (Task, error) {
 	old, e := u.getTask(ctx, in.ID, true)
 	if e != nil {
@@ -198,45 +218,22 @@ func completeTask(ctx context.Context, u *unit, in CompleteTaskInput) (Task, err
 		return old, e
 	}
 	if in.Done != nil && !*in.Done {
-		return reopenTask(ctx, u, old, in, now)
+		return reopenTask(ctx, u, old, now)
 	}
-	if old.Recurrence == nil {
-		if old.DoneAt != nil {
-			return old, conflict("Task is already done")
-		}
-		occurrence := now.UTC().Truncate(time.Second)
-		if old.At != nil {
-			occurrence = old.At.UTC().Truncate(time.Second)
-		}
-		if _, e = u.tx.Exec(ctx, `UPDATE life.tasks SET done_at=$2,result=$3,snoozed_until=NULL,version=version+1,updated_at=now() WHERE id=$1`, old.ID, now, in.Result); e != nil {
-			return old, e
-		}
-		if e = u.recordOccurrence(ctx, old, occurrence, in.Result, actor); e != nil {
-			return old, e
-		}
-		return u.taskChanged(ctx, old)
+	if old.DoneAt != nil {
+		return old, conflict("Task is already done")
 	}
-	var at time.Time
-	if in.At != nil {
-		if at, e = instant("at", *in.At); e != nil {
-			return old, e
-		}
-	} else {
-		loc, _ := zone(old.TimeZone)
-		at = latestOccurrenceAtOrBefore(*old.At, now, *old.Recurrence, loc)
+	occurrence := now.UTC().Truncate(time.Second)
+	if old.At != nil {
+		occurrence = old.At.UTC().Truncate(time.Second)
 	}
-	at = at.UTC().Truncate(time.Second)
-	var exists bool
-	if e = u.tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM life.links l JOIN life.activities a ON a.id=l.from_id
-		WHERE l.from_kind='activity' AND l.relation='fulfils' AND l.to_kind='task' AND l.to_id=$1 AND a.occurred_at=$2)`, old.ID, at).Scan(&exists); e != nil {
+	if _, e = u.tx.Exec(ctx, `UPDATE life.tasks SET done_at=$2,result=$3,version=version+1,updated_at=now() WHERE id=$1`, old.ID, now, in.Result); e != nil {
 		return old, e
 	}
-	if !exists {
-		if e = u.recordOccurrence(ctx, old, at, in.Result, actor); e != nil {
-			return old, e
-		}
+	if e = u.recordOccurrence(ctx, old, occurrence, in.Result, actor); e != nil {
+		return old, e
 	}
-	return old, u.audit(ctx, "task", old.ID, nil, map[string]any{"occurrence": at, "state": "done", "result": in.Result})
+	return u.taskChanged(ctx, old)
 }
 
 // recordOccurrence writes the activity that proves an occurrence was done and links it to the task.
@@ -254,32 +251,17 @@ func (u *unit) recordOccurrence(ctx context.Context, t Task, at time.Time, resul
 	return e
 }
 
-func reopenTask(ctx context.Context, u *unit, old Task, in CompleteTaskInput, now time.Time) (Task, error) {
-	occurrence := now
-	if old.Recurrence == nil {
-		if old.DoneAt == nil {
-			return old, conflict("Task is not done")
-		}
-		if old.At != nil {
-			occurrence = old.At.UTC().Truncate(time.Second)
-		} else if old.DoneAt != nil {
-			occurrence = old.DoneAt.UTC().Truncate(time.Second)
-		}
-		if _, e := u.tx.Exec(ctx, `UPDATE life.tasks SET done_at=NULL,result='',version=version+1,updated_at=now() WHERE id=$1`, old.ID); e != nil {
-			return old, e
-		}
-	} else {
-		if in.At != nil {
-			var e error
-			if occurrence, e = instant("at", *in.At); e != nil {
-				return old, e
-			}
-		} else {
-			loc, _ := zone(old.TimeZone)
-			occurrence = latestOccurrenceAtOrBefore(*old.At, now, *old.Recurrence, loc)
-		}
+func reopenTask(ctx context.Context, u *unit, old Task, now time.Time) (Task, error) {
+	if old.DoneAt == nil {
+		return old, conflict("Task is not done")
 	}
-	occurrence = occurrence.UTC().Truncate(time.Second)
+	occurrence := old.DoneAt.UTC().Truncate(time.Second)
+	if old.At != nil {
+		occurrence = old.At.UTC().Truncate(time.Second)
+	}
+	if _, e := u.tx.Exec(ctx, `UPDATE life.tasks SET done_at=NULL,result='',version=version+1,updated_at=now() WHERE id=$1`, old.ID); e != nil {
+		return old, e
+	}
 	var ids []string
 	rows, e := u.tx.Query(ctx, `SELECT l.from_id::text FROM life.links l JOIN life.activities a ON a.id=l.from_id
 		WHERE l.from_kind='activity' AND l.relation='fulfils' AND l.to_kind='task' AND l.to_id=$1 AND a.occurred_at=$2`, old.ID, occurrence)
@@ -314,51 +296,6 @@ func reopenTask(ctx context.Context, u *unit, old Task, in CompleteTaskInput, no
 		return updated, err
 	}
 	return updated, u.audit(ctx, "task", updated.ID, old, updated)
-}
-
-// latestOccurrenceAtOrBefore is the occurrence now due: the last one not after now, or the first if the series has not
-// started. It looks back a year, which is longer than any repeat the engine accepts.
-func latestOccurrenceAtOrBefore(anchor, now time.Time, rule Recurrence, loc *time.Location) time.Time {
-	start := now.AddDate(-1, 0, 0)
-	if start.Before(anchor) {
-		start = anchor
-	}
-	occ := occurrencesIn(anchor, rule, loc, start, now.Add(time.Second))
-	if len(occ) == 0 {
-		return anchor
-	}
-	return occ[len(occ)-1]
-}
-
-func snoozeTask(ctx context.Context, u *unit, in SnoozeTaskInput) (Task, error) {
-	old, e := u.getTask(ctx, in.ID, true)
-	if e != nil {
-		return old, e
-	}
-	if e = version(in.ExpectedVersion, old.Version); e != nil {
-		return old, e
-	}
-	until, e := instant("until", in.Until)
-	if e != nil {
-		return old, e
-	}
-	now, e := u.now(ctx)
-	if e != nil {
-		return old, e
-	}
-	if !until.After(now) {
-		return old, invalid("until must be in the future")
-	}
-	if old.DeletedAt != nil || old.DoneAt != nil {
-		return old, conflict("Only an open task can be snoozed")
-	}
-	if old.AlertBeforeMinutes == nil {
-		return old, invalid("This task has no alert to snooze")
-	}
-	if _, e = u.tx.Exec(ctx, `UPDATE life.tasks SET snoozed_until=$2,version=version+1,updated_at=now() WHERE id=$1`, old.ID, until); e != nil {
-		return old, e
-	}
-	return u.taskChanged(ctx, old)
 }
 
 func lifecycleTask(ctx context.Context, u *unit, in EditInput, restore bool) (Task, error) {
@@ -407,7 +344,6 @@ func listTasks(ctx context.Context, u *unit, in ListTasksInput) (Page[Task], err
 		where = append(where, "deleted_at IS NOT NULL")
 	}
 	if status != "all" {
-		// A repeating task is never done as a whole; it stays open.
 		if status == "open" {
 			where = append(where, "done_at IS NULL")
 		} else {
